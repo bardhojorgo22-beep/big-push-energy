@@ -7,11 +7,18 @@ function likeness(a, b) {
   const y = b.trim();
   const max = Math.max(x.length, y.length);
   if (!max) return 1;
+  // `if (a)` grown into `if (a || b)` is the same line with more in it.
+  const core = x.replace(/[\s{:;,)]+$/, '');
+  if (core.length >= 5 && y.startsWith(core)) return 0.7;
   let p = 0;
   while (p < x.length && p < y.length && x[p] === y[p]) p++;
   let s = 0;
   while (s < x.length - p && s < y.length - p && x[x.length - 1 - s] === y[y.length - 1 - s]) s++;
-  return (p + s) / max;
+  const w = (t) => new Set(t.slice(0, 300).match(/[\w$]+/g) || []);
+  const [i, j] = [w(x), w(y)];
+  let both = 0;
+  for (const t of i) if (j.has(t)) both++;
+  return Math.max((p + s) / max, i.size + j.size > 4 ? (0.9 * both) / (i.size + j.size - both) : 0);
 }
 
 // Matches each removed line of a hunk to the added line that replaced it: [[old, new], ...].
@@ -147,6 +154,11 @@ export function valueChanges(files) {
           if (WORD_UNIT[w[w.length - 1]] && w.length > 1) w = w.slice(0, -1);
           const x = duration(p.ms);
           const y = duration(q.ms);
+          // 15 to 60 minutes reads better than 15 minutes to 1 hour
+          const [lo, hi] = p.ms < q.ms ? [x, y] : [y, x];
+          const size = UNIT_NAME.find((n) => n[1] === lo.unit)[0];
+          const same = Math.max(p.ms, q.ms) / size;
+          if (lo.unit !== hi.unit && Number.isInteger(same) && same <= 90) { hi.n = same; hi.unit = lo.unit; }
           const s = (v) => `${num(v.n)} ${v.unit}${v.n === 1 ? '' : 's'}`;
           out.push({ ...base, label: w.join(' '), kind: 'duration', from: x.unit === y.unit ? num(x.n) : s(x), to: s(y), up: q.ms > p.ms });
         } else if (p.n !== q.n || sizes) {

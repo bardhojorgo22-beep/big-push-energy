@@ -7,7 +7,7 @@ const EXT = {
   scala: 'java', cs: 'java', swift: 'swift', c: 'c', h: 'c', cc: 'c', cpp: 'c', cxx: 'c', hpp: 'c', hh: 'c', m: 'c', mm: 'c',
   php: 'php', ex: 'elixir', exs: 'elixir', sh: 'sh', bash: 'sh', zsh: 'sh', fish: 'sh', ps1: 'sh', sql: 'sql', lua: 'lua',
   yml: 'yaml', yaml: 'yaml', toml: 'toml', ini: 'toml', cfg: 'toml', conf: 'toml', env: 'toml', properties: 'toml', json: 'json', jsonc: 'json', json5: 'json',
-  tf: 'tf', hcl: 'tf', tfvars: 'tf', css: 'css', scss: 'css', less: 'css', html: 'html', htm: 'html', xml: 'html', erb: 'html', ejs: 'html', svg: 'html',
+  tf: 'tf', hcl: 'tf', tfvars: 'tf', css: 'css', scss: 'css', less: 'css', html: 'html', htm: 'html', xml: 'html', haml: 'html', slim: 'html', erb: 'html', ejs: 'html', svg: 'html',
   gradle: 'java', dart: 'java', zig: 'c', prisma: 'js', proto: 'java', graphql: 'yaml', nix: 'yaml', pl: 'py', r: 'py',
   md: 'text', mdx: 'text', rst: 'text', txt: 'text', adoc: 'text',
 };
@@ -109,11 +109,14 @@ function startState(lines, lang) {
   }
   if (lang === 'py') {
     let before = '';
-    for (const l of lines) {
-      const t = l.text.trim();
+    for (let i = 0; i < lines.length; i++) {
+      const t = lines[i].text.trim();
       const q = t.indexOf('"""');
       if (q >= 0) {
-        const opensAfterBlock = !before || /[:(,=]$/.test(before);
+        // Code right after a bare """ means that one closed the text, not opened it.
+        const after = lines.slice(i + 1).find((l) => l.text.trim())?.text.trim() || '';
+        const codeNext = /^(?:return|def|class|if|for|with|raise|self\.|@\w|async def|[\w.]+\s*(?:=|\())/.test(after);
+        const opensAfterBlock = before ? /[:(,=]$/.test(before) : !codeNext;
         return (t === '"""' && !opensAfterBlock) || (q > 0 && t.endsWith('"""') && t.indexOf('"""') === t.length - 3 && !/[=(,rfbu]\s*$/i.test(t.slice(0, q)) && !opensAfterBlock) ? '"""' : '';
       }
       if (t) before = t;

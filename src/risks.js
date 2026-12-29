@@ -55,7 +55,7 @@ const LINE_RULES = [
   { id: 'weak-random', level: 'medium', langs: js, bare: true, re: /\b\w*(?:token|secret|password|otp|session_?id|api_?key|nonce|reset_?code)\w*\s*[:=][^=].*Math\.random\(\)/i,
     title: () => 'A secret value is made with Math.random()', why: 'Its output can be predicted, so the value can be guessed.', check: 'Use crypto.randomUUID() or crypto.randomBytes().' },
   { id: 'secret-logged', level: 'medium', bare: true, re: /\b(?:console\.(?:log|info|debug|error|warn)|print(?:ln|f)?!?|log(?:ger)?\.\w+|fmt\.Print\w*|logging\.\w+|puts)\s*\(?[^;]*?\b(password|passwd|(?:client|api|app)_?secret|api_?key|access_?token|refresh_?token|private_?key)\b(?!\s*(?:=|\?|&&|===?|is\b|\.length|\())/i,
-    not: /REDACT|mask|hidden|prompt|input\(/i, title: (m) => `${show(m[1], 30)} is written to the log`, why: 'Logs are copied to many places and read by many people.', check: 'Log an id or nothing instead.' },
+    not: /REDACT|mask|hidden|prompt|input\(|!!|\bhas[A-Z]\w*\s*:/i, title: (m) => `${show(m[1], 30)} is written to the log`, why: 'Logs are copied to many places and read by many people.', check: 'Log an id or nothing instead.' },
   // Left behind
   { id: 'debug-left', level: 'low', bare: true, langs: ['js', 'py', 'ruby', 'php', 'rust'], re: /^\s*debugger\s*;?\s*$|\bbinding\.(?:pry|irb)\b|^\s*byebug\s*$|\bpdb\.set_trace\(\)|^\s*breakpoint\(\)|\bdbg!\(|^\s*(?:dd|var_dump)\(\s*\$/,
     title: () => 'A debugging stop was left in', why: 'It can freeze the program or print internals for users.', check: 'Remove it before release.' },
@@ -206,13 +206,23 @@ function migrationRisks(file, add) {
   }
 }
 
+// A migration named "drop_..." whose dropping happens through a helper we cannot read.
+function namedDrop(file, add) {
+  const b = baseName(file.path === 'migration.sql' ? '' : /\/migration\.sql$/.test(file.path) ? file.path.split('/').at(-2) : file.path).toLowerCase();
+  if (file.status !== 'added' || !/(^|[\d_-])(drop|remove|delete|purge)[_-]/.test(b) || /index|constraint|foreign|fkey|trigger|default|not_null|function|unique|duplicate|setting|enum|permission/.test(b)) return;
+  const l = file.hunks.flatMap((h) => h.lines).find((x) => x.t === '+' && /drop|remove|delete|purge/i.test(x.code) && !/class |def /.test(x.code));
+  // A plain DELETE with a WHERE can be read and judged; only the unreadable kind is worth a warning.
+  if (l && !/\bWHERE\b/i.test(l.code)) add({ id: 'drop-named', level: 'medium', title: () => `The migration ${show(b.replace(/^\d+[_-]/, '').replace(/\.\w+$/, ''), 60)} looks like it deletes stored data`, why: 'Deleted data does not come back when the commit is undone.', check: 'Read exactly what it removes, and take a backup first.', file, line: l.n, raw: l.text });
+}
+
 // ---------- removed login checks ----------
 const GUARD = /(?:@|\b)(requireAuth\w*|require_?login|login_required|permission_required|user_passes_test|require_permissions?|ensure_?(?:Authenticated|LoggedIn|Admin)\w*|isAuthenticated|is_authenticated|authenticate_user!?|authenticate!|authorize!|authorize_\w+!?|verifyToken|verify_token|verifyJwt|verify_jwt\w*|jwt\.verify|jwtVerify|checkAuth\w*|check_?permissions?|has_?permission\w*|requirePermission\w*|requireRole\w*|hasRole|has_role|requireAdmin\w*|require_admin\w*|isAdmin|is_admin|is_superuser|PreAuthorize|RolesAllowed|Secured|UseGuards|Authenticated|AuthGuard|authMiddleware|auth_middleware|AuthRequired|BasicAuth|csrfProtection|verify_authenticity_token|protect_from_forgery|timingSafeEqual|ConstantTimeCompare|compare_digest)\b/i;
 const GUARD_ALL = new RegExp(GUARD.source, 'gi');
 
-function authRemoved(file, add) {
+function authRemoved(file, add, files) {
   if (file.status === 'removed') return;
   const added = file.hunks.flatMap((h) => h.lines.filter((l) => l.t === '+').map((l) => l.bare)).join('\n');
+  const elsewhere = files.filter((f) => f !== file && f.kind === 'code').flatMap((f) => f.hunks.flatMap((h) => h.lines.filter((l) => l.t === '+').map((l) => l.bare.toLowerCase()))).join('\n');
   for (const h of file.hunks) {
     for (let i = 0; i < h.lines.length; i++) {
       if (h.lines[i].t !== '-') continue;
@@ -237,7 +247,8 @@ function authRemoved(file, add) {
         let owner = null;
         for (let b = i - 1; b >= 0 && !owner && !route; b--) if (h.lines[b].t !== '-') owner = symbolOf(h.lines[b].code, file.lang);
         const where = route ? ` on ${show(`${route.method} ${route.path}`.trim(), 50)}` : owner?.type === 'function' ? ` in ${show(owner.name, 40)}()` : '';
-        add({ id: 'auth-removed', level: 'high', items: [show(what, 40)], title: (n) => `Removes the ${list(n)} check${where}`, why: 'People who used to be stopped here may now get through.', check: 'Confirm another check covers this, and test it while logged out.', file, line: came[0]?.n ?? h.lines[j]?.n ?? g.o, raw: g.text });
+        const moved = elsewhere.includes(what.toLowerCase());
+        add({ id: 'auth-removed', level: moved ? 'medium' : 'high', items: [show(what, 40)], title: (n) => `Removes the ${list(n)} check${where}`, why: moved ? 'The same check was added in another file, so it may only have moved.' : 'People who used to be stopped here may now get through.', check: 'Confirm another check covers this, and test it while logged out.', file, line: came[0]?.n ?? h.lines[j]?.n ?? g.o, raw: g.text });
       }
       i = j - 1;
     }
@@ -483,10 +494,10 @@ export function findRisks(data, { deadline = Infinity } = {}) {
     secretRisks(f, add, was);
     hiddenCharacters(f, add);
     if (NOT_REVIEWED.has(f.kind) || f.status === 'removed') continue;
-    if (f.kind === 'migration' || f.lang === 'sql') { if (f.kind !== 'test') migrationRisks(f, add); }
+    if (f.kind === 'migration' || f.lang === 'sql') { if (f.kind !== 'test') { migrationRisks(f, add); if (f.kind === 'migration' && ![...found.values()].some((r) => r.file === f)) namedDrop(f, add); } }
     if (f.kind === 'ci') ciRisks(f, add);
     if (f.kind === 'test' || isExample(f.path)) continue;
-    if (f.kind === 'code' || f.kind === 'config') { authRemoved(f, add); openRoute(f, add); }
+    if (f.kind === 'code' || f.kind === 'config') { authRemoved(f, add, files); openRoute(f, add); }
     if (['tf', 'yaml', 'json'].includes(f.lang)) infraOpen(f, add);
     for (const h of f.hunks) {
       for (let i = 0; i < h.lines.length; i++) {
@@ -517,9 +528,9 @@ export function findRisks(data, { deadline = Infinity } = {}) {
       }
       if (late()) break;
     }
-    const logic = f.hunks.some((h) => h.lines.some((l) => l.t !== ' ' && /\b(?:if|return|verify|compare|allow|deny|expire|match|panic|raise|throw)\b|[=!]==?/.test(l.bare)));
+    const logic = f.hunks.some((h) => h.lines.some((l) => l.t !== ' ' && /\b(?:if|verify|compare|allow|deny|expire|match|panic|raise|throw)\b|[=!]==?/.test(l.bare)));
     if (f.kind === 'code' && f.status === 'modified' && isCodeLang(f.lang) && AUTH_PATH.test(f.path.replace(/\.[^.]+$/, '')) && logic) {
-      add({ id: 'auth-touched', level: 'low', items: [baseName(f.path)], title: (n) => `Login or permission code changes in ${list(n)}`, why: 'A small mistake here lets the wrong people in.', check: 'Get a second pair of eyes, and test with a user who should be refused.', file: f, line: f.hunks[0]?.lines.find((l) => l.t === '+')?.n ?? null, raw: f.hunks[0]?.lines.find((l) => l.t === '+' && l.code.trim())?.text ?? f.path });
+      add({ id: 'auth-touched', level: 'low', items: [baseName(f.path)], title: (n) => `Login or permission code changes in ${list(n)}`, why: 'A small mistake here lets the wrong people in.', check: 'Get a second pair of eyes, and test with a user who should be refused.', file: f, ...(() => { const l = f.hunks.flatMap((h) => h.lines).find((x) => x.t === '+' && x.code.trim() && !/^\s*(import|from|use|using|require)\b/.test(x.code)); return { line: l?.n ?? null, raw: l?.text ?? f.path }; })() });
     }
   }
   if (!late()) { testRisks(files, add); dependencyRisks(files, add); valueRisks(files, add); sizeRisk(files, add); }

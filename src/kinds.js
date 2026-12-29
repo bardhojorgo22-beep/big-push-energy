@@ -12,7 +12,7 @@ export function kindOf(path) {
   if (LOCKS.test(b)) return 'lock';
   if (/\/(node_modules|vendor|vendored|third_party|3rdparty|bower_components|__generated__|generated)\//.test(p)
     || /\/(dist|\.next|\.yarn)\/|\.min\.(js|css)$|\.(js|css)\.map$|\.pb\.(go|cc|h)$|_pb2(_grpc)?\.pyi?$|\.(g|freezed)\.dart$|\.generated\.\w+$|[._-]gen\.(go|ts|js|rs)$|\.snap$/.test(p)
-    || /\/db\/(schema\.rb|structure\.sql)$|\/openapi[\w.-]*\.(json|ya?ml)$|\/swagger\.(json|ya?ml)$/.test(p)) return 'generated';
+    || /\/db\/(schema\.rb|structure\.sql)$|\/[\w-]*openapi[\w.-]*\.(json|ya?ml)$|\/swagger\.(json|ya?ml)$/.test(p)) return 'generated';
   if (DEPS.test(b)) return 'deps';
   if (/\/\.github\/(workflows|actions)\/|\/\.gitlab-ci|\/\.circleci\/|\/\.buildkite\/|\/jenkinsfile$|\/\.travis\.yml$|\/azure-pipelines|\/\.drone\.yml$|\/action\.ya?ml$/.test(p)) return 'ci';
   if (/\/(tests?|__tests__|__mocks__|specs?|testdata|test_data|fixtures?|e2e|cypress|playwright|testing)\//.test(p)
@@ -20,8 +20,8 @@ export function kindOf(path) {
   if (ASSET.test(b)) return 'asset';
   if (/\/(migrations?|migrate|post_migrate|alembic|versions\/migrations)\//.test(p) && /\.(sql|rb|py|js|ts|php|go|cs|java|kt|exs?)$/.test(b) && !/\/(__init__\.py|env\.py|migrations\.go)$/.test(p)) return 'migration';
   if (DOC.test(b) || (/\/(docs?|documentation|man)\//.test(p) && !isCodeLang(langOf(path)))) return 'docs';
-  if (isCodeLang(langOf(path)) || /\.(css|scss|less|html?|vue|svelte|erb|ejs|hbs|graphql|proto|prisma)$/.test(b)) return 'code';
+  if (isCodeLang(langOf(path)) || /\.(css|scss|less|html?|vue|svelte|erb|ejs|hbs|haml|slim|twig|liquid|graphql|proto|prisma)$/.test(b)) return 'code';
   return 'config';
 }
 export const NOT_REVIEWED = new Set(['docs', 'lock', 'generated', 'asset']);
-export const isExample = (path) => /(^|\/)(examples?|samples?|demos?|playground|templates?)\//i.test(path);
+export const isExample = (path) => /^(?:[^/]+\/){0,2}(?:examples?|samples?|demos?|playground)\//i.test(path);

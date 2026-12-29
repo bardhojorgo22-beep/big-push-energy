@@ -28,6 +28,9 @@ export const PRIVATE_KEY = /-----BEGIN (?:[A-Z]{2,12} ){0,2}PRIVATE KEY(?: BLOCK
 const URL_PASSWORD = /([a-z][a-z0-9+.-]{1,20}:\/\/)([^\s:/@'"`<>]{0,80}):([^\s/@'"`<>]{1,200})@([A-Za-z0-9._-]{1,200})/gi;
 const NAMED = /((?:^|[\s"'`{,;(.$_-])[\w.-]{0,40}(?:passw(?:or)?d|passphrase|secret|api[_-]?key|access[_-]?key|private[_-]?key|auth[_-]?token|access[_-]?token|refresh[_-]?token|client[_-]?secret|credentials?)[\w-]{0,24}["'`]?\s{0,4}(?::=|=>|[:=])\s{0,4})(["'`])([^"'`\s]{6,400})\2/gi;
 
+// The same without quotes, as in YAML and .env files.
+const NAMED_BARE = /((?:passw(?:or)?d|passphrase|secret|api[_-]?key|access[_-]?key|private[_-]?key|token|credentials?)[\w-]{0,24}\s{0,3}[:=]\s{0,3})([^\s"'`$<>(){}[\],;]{8,400})(?=\s|$)/gi;
+
 const PLACEHOLDER = /example|sample|dummy|fake|placeholder|change.?me|your[_-]?|xxxx|\*\*\*|\.\.\.|<[^>]*>|\$\{|\{\{|\$\(|#\{|redacted|todo|insert|1234567|abcdef|test|foobar|deadbeef|hidden|process\.env|localhost/i;
 export function looksFake(s) {
   if (PLACEHOLDER.test(s)) return true;
@@ -83,6 +86,7 @@ export function redact(input) {
   }
   s = s.replace(URL_PASSWORD, (_, scheme, user, _p, host) => `${scheme}${user}:[hidden]@${host}`);
   s = s.replace(NAMED, (all, key, q, v) => (/^(process\.|\$\{|\{\{|https?:)/.test(v) || /^[a-z]+([-_. ][a-z]+)*$/.test(v) && !/passw/i.test(key) ? all : `${key}${q}[hidden]${q}`));
+  s = s.replace(NAMED_BARE, (all, key, v) => (/\d/.test(v) && /[A-Za-z]/.test(v) && !/^(?:process|os|env|config|self|this)\b/.test(v) ? `${key}[hidden]` : all));
   // The body of a key file: long base64 with no spaces. Git hashes are plain hex and stay readable.
   s = s.replace(/[A-Za-z0-9+/]{48,}={0,2}/g, (v) => (/^[0-9a-f]+$/.test(v) || !/\d/.test(v) ? v : `${v.slice(0, 3)}…[hidden]`));
   return s;
