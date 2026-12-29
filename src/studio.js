@@ -54,7 +54,7 @@ export class Studio {
 
   job(id) {
     const j = this.jobs.get(id); if (!j) return null;
-    return { state: j.state, ahead: j.state === "queued" ? this.waiting.indexOf(j) + (this.working ? 1 : 0) : 0, episodeId: j.episodeId, error: j.error };
+    return { state: j.state, ahead: j.state === "queued" ? this.waiting.indexOf(j) + (this.working ? 1 : 0) : 0, episodeId: j.episodeId, error: j.error, preview: j.state === "done" ? undefined : j.preview };
   }
 
   /** A visitor asks for a pitch of a public commit. */
@@ -85,7 +85,7 @@ export class Studio {
   async #make(j) {
     try {
       j.state = "reading"; const raw = await j.fetch(); const a = this.parts.analyze(raw);
-      j.state = "writing"; const pitch = await this.parts.writePitch(a);
+      j.preview = { commit: a.commit, facts: a.facts }; j.state = "writing"; const pitch = await this.parts.writePitch(a);
       j.state = "voicing"; const id = newId(); let audio = null;
       try {
         const v = await this.parts.speak(pitch.lines, path.join(this.data, "audio", `${id}.wav`));
@@ -121,11 +121,11 @@ export class Studio {
     } finally { this.looking = false; }
   }
   async #check(w) {
-    const key = `${w.repo}#${w.branch ?? ""}`, newest = (await this.parts.github.latestCommits(w.repo, w.branch))[0]; if (!newest) return;
+    const key = `${w.repo}#${w.branch ?? ""}`, newest = (await this.parts.github.latestCommits(w.repo, w.branch, { allow: this.config.watch.map((x) => x.repo) }))[0]; if (!newest) return;
     const before = this.seen[key];
     if (before === newest.sha) return;
     if (before) {
-      const j = this.#queue({ key: `${w.repo}@${newest.sha}`.toLowerCase(), source: "watch", private: !!w.private, fetch: () => this.parts.github.readPush({ repo: w.repo, before, after: newest.sha, branch: w.branch }) });
+      const j = this.#queue({ key: `${w.repo}@${newest.sha}`.toLowerCase(), source: "watch", private: !!w.private, fetch: () => this.parts.github.readPush({ repo: w.repo, before, after: newest.sha, branch: w.branch }, { allow: this.config.watch.map((x) => x.repo) }) });
       await j.done; if (j.state !== "done") throw new Error(j.error); // stays unseen, so the next ring tries again
       await this.#tell(j.episode);
     }
