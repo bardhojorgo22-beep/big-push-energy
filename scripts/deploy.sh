@@ -20,7 +20,8 @@ WATCH=${WATCH:-} SLACK_CHANNEL=${SLACK_CHANNEL:-} URL=$URL node -e '
 fly sprites file push -o "$ORG" -s "$S" "$T/config.json" "$APP/data/config.json"
 
 fly sprites services register -o "$ORG" "$S" http --port 8080 --protocol http --restart always --cwd "$APP" \
-  --env BPE_TRUST_PROXY=1 --env TRANSFORMERS_OFFLINE=1 -- node src/server.js
+  --env BPE_TRUST_PROXY=1 --env BPE_BUDGET_MS=45000 \
+  --env BPE_PITCHES_A_DAY="${PITCHES_A_DAY:-10}" --env BPE_PITCHES_TOTAL="${PITCHES_TOTAL:-45}" --env TRANSFORMERS_OFFLINE=1 -- node src/server.js
 fly sprites config update -o "$ORG" "$S" --url-auth public
 # A second pair of eyes in case GitHub's doorbell gets lost: wake up every morning and look.
 fly sprites automations create -o "$ORG" "$S" morning-rounds --cron '0 8 * * *' --timezone "${TZ_NAME:-UTC}" \
