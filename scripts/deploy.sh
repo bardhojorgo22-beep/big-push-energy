@@ -25,6 +25,8 @@ fly sprites config update -o "$ORG" "$S" --url-auth public
 # A second pair of eyes in case GitHub's doorbell gets lost: wake up every morning and look.
 fly sprites automations create -o "$ORG" "$S" morning-rounds --cron '0 8 * * *' --timezone "${TZ_NAME:-UTC}" \
   --exec --after sleep_if_woken --timeout 5m -- curl -fsS -X POST http://127.0.0.1:8080/hook || true
+fly sprites automations create -o "$ORG" "$S" clearance-sale --cron "0 16 * * FRI" --timezone "${TZ_NAME:-UTC}" \
+  --exec --after sleep_if_woken --timeout 2m -- sh -c "cd $APP && node src/weekly.js" || true
 echo "On air: $URL"
 echo "Next: connect GitHub and Slack under Connectors in the Fly.io dashboard, allow the Sprite \"$S\","
 echo "and add $URL/hook as a push webhook on the watched repo (no secret needed: it is only a doorbell)."

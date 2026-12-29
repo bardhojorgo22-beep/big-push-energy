@@ -5,3 +5,5 @@ data/
 .env*
 test-results/
 STATUS.md
+reruns/
+node_modules
