@@ -28,7 +28,7 @@ async function start() {
 export function stopModel() { clearTimeout(timer); child?.kill(); child = ready = undefined; }
 
 /** Asks for JSON that fits `schema`. Returns the parsed object. */
-export async function ask(messages, schema, { temperature = 0.8, maxTokens = 420, timeoutMs = 90_000 } = {}) {
+export async function ask(messages, schema, { temperature = 0.8, maxTokens = 520, timeoutMs = 90_000 } = {}) {
   clearTimeout(timer); busy++;
   try {
     ready ??= start(); try { await ready; } catch (e) { ready = undefined; throw e; }

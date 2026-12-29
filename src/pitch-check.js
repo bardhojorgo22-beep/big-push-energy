@@ -3,7 +3,7 @@ const NUM = { zero: 0, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eig
 const TECH = "python|javascript|typescript|java|rust|golang|ruby|php|kotlin|swift|react|vue|angular|svelte|node|deno|bun|docker|kubernetes|postgres|postgresql|mysql|sqlite|redis|mongodb|kafka|graphql|grpc|aws|azure|linux|windows|macos|android|ios|chrome|firefox|safari|openai|claude|gemini|llm|blockchain|crypto|bitcoin|wifi|bluetooth|oauth|jwt|ssl|tls|https|websocket|websockets|webpack|vite|eslint|jest|pytest|npm|yarn|pip|github|gitlab|slack|sql|css|html|json|yaml|xml|csv|pdf|api|cache|database|password|passwords|encryption|encrypted|firewall|virus|hacker|hackers|malware|ai|cloud|server|servers|memory leak|race condition|bitcoin".split("|");
 const RUDE = /\b(damn|hell|crap|shit\w*|fuck\w*|bitch\w*|ass|asses|asshole|bastard|sex\w*|porn\w*|nude|naked|drug\w*|cocaine|suicid\w*|kill\w*|murder\w*|dead|death|die|dies|dying|corpse|cancer|disease|nazi\w*|hitler|terroris\w*|bomb\w*|god|jesus|allah|muslim\w*|christian\w*|jew\w*|trump|biden|putin|idiot\w*|stupid|moron\w*|retard\w*|slave\w*|gay|lesbian|trans|fat|ugly wife|gun|guns|shoot\w*|rape\w*)\b/i;
 const OVERCLAIM = /\b(guarantee\w*|never (?:crash|fail|break|worry)\w*|(?:any|every|all) (?:single )?(?:bug|typo|error|mistake|crash|problem|hacker)\w*|100 ?%|unbreakable|unhackable|bug-?free|forever|completely (?:safe|secure))\b/i;
-const FROM_EXAMPLE = /\b(oven\w*|baguette\w*|bak(?:e|es|ing|ery)|crumbs?|burns?|tray)\b/i;
+const FROM_EXAMPLE = /\b(oven\w*|baguette\w*|bak(?:e|es|ing|ery)|crumbs?|burns?|tray|watter|watering|garden)\b/i;
 
 const norm = (s) => String(s).toLowerCase();
 
