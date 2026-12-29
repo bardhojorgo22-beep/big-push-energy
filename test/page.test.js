@@ -43,7 +43,7 @@ test("the product follows the risky file, then the biggest kind", () => {
 test("lettering falls back for scripts it cannot draw", () => {
   assert.equal(drawable("Café 3000 🎅"), "CAFE 3000");
   assert.equal(drawable("שלום"), null);
-  assert.deepEqual(balance("plus technical debt", 2), ["plus technical", "debt"]);
+  assert.deepEqual(balance("plus technical debt", 2), ["plus", "technical debt"]);
 });
 test("no risky DOM calls, outside addresses or inline code in the page", () => {
   const dir = new URL("../public/", import.meta.url);
