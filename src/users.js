@@ -7,5 +7,5 @@ export async function getUser(id) {
 export async function contactFor(id) {
   const user = await getUser(id);
   if (!user) return null;
-  return user.phone || user.backup_email || user.email;
+  return user.email;
 }
