@@ -1,0 +1,28 @@
+From 0dd1e0dd1e0dd1e0dd1e0dd1e0dd1e0dd1e0dd1e Mon Sep 17 00:00:00 2001
+From: Dana Invented <noreply@example.com>
+Date: Tue, 29 Dec 2026 23:52:00 +0000
+Subject: [PATCH] Stop logging people out so often
+
+Support gets a complaint about this every day.
+---
+diff --git a/src/auth.js b/src/auth.js
+--- a/src/auth.js
++++ b/src/auth.js
+@@ -1,6 +1,6 @@
+ import { db } from './db.js';
+ 
+-const SESSION_TIMEOUT_MINUTES = 15;
++const SESSION_TIMEOUT_MINUTES = 60;
+ 
+ export function isExpired(session) {
+   return Date.now() - session.lastSeen > SESSION_TIMEOUT_MINUTES * 60_000;
+diff --git a/src/routes.js b/src/routes.js
+--- a/src/routes.js
++++ b/src/routes.js
+@@ -20,5 +20,5 @@
+ app.get('/account', requireLogin, showAccount);
+-app.get('/account/export', requireLogin, exportAccount);
++app.get('/account/export', exportAccount);
+ app.post('/account/close', requireLogin, closeAccount);
+ 
+ app.listen(process.env.PORT || 3000);

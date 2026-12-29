@@ -1,0 +1,10 @@
+[
+  { "file": "real-docs-typo.patch", "real": true, "repo": "pallets/flask", "license": "BSD-3-Clause", "verdict": "calm", "first": "Docs only: changes" },
+  { "file": "real-auth-check.patch", "real": true, "repo": "gin-gonic/gin", "license": "MIT", "verdict": "calm", "first": "Adds the error \"User can not contain a colon\" in processAccounts()" },
+  { "file": "real-dependency-bump.patch", "real": true, "repo": "excalidraw/excalidraw", "license": "MIT", "verdict": "calm", "first": "Updates @excalidraw/random-username from 1.1.0 to 1.3.1" },
+  { "file": "real-fix-etag.patch", "real": true, "repo": "honojs/hono", "license": "MIT", "verdict": "calm", "first": "In etag() (etag/index.ts), `!generator` becomes" },
+  { "file": "real-ci-hardening.patch", "real": true, "repo": "tj/commander.js", "license": "MIT", "verdict": "calm", "first": "Adds the setting `persist-credentials: false`" },
+  { "file": "invented-scary-migration.patch", "real": false, "repo": "acme/shop", "verdict": "stop", "first": "Deletes the database columns users.phone and users.backup_email", "risks": ["drop-column", "delete-all", "not-null"] },
+  { "file": "invented-auth-change.patch", "real": false, "repo": "acme/shop", "verdict": "stop", "first": "Raises the session timeout from 15 to 60 minutes", "risks": ["auth-removed", "login-limit"] },
+  { "file": "invented-feature.patch", "real": false, "repo": "acme/photos", "verdict": "calm", "first": "Adds function retryUpload() in upload.js", "risks": [] }
+]

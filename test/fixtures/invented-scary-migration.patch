@@ -1,0 +1,31 @@
+From 5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e Mon Sep 17 00:00:00 2001
+From: Dana Invented <noreply@example.com>
+Date: Tue, 29 Dec 2026 23:41:00 +0000
+Subject: [PATCH] Clean up old user columns
+
+Nobody uses these any more, probably.
+---
+diff --git a/db/migrations/0042_cleanup.sql b/db/migrations/0042_cleanup.sql
+new file mode 100644
+--- /dev/null
++++ b/db/migrations/0042_cleanup.sql
+@@ -0,0 +1,7 @@
++-- Invented for tests
++ALTER TABLE users
++  DROP COLUMN phone,
++  DROP COLUMN backup_email;
++
++DELETE FROM login_history;
++ALTER TABLE orders ADD COLUMN region TEXT NOT NULL;
+diff --git a/src/users.js b/src/users.js
+--- a/src/users.js
++++ b/src/users.js
+@@ -12,7 +12,7 @@ export async function getUser(id) {
+ export async function contactFor(id) {
+   const user = await getUser(id);
+   if (!user) return null;
+-  return user.phone || user.backup_email || user.email;
++  return user.email;
+ }
+ 
+ export async function listUsers() {

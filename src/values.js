@@ -33,7 +33,7 @@ export function pairLines(hunk) {
     while (k < L.length && L[k].t === '+') k++;
     const olds = L.slice(i, Math.min(j, i + 40));
     const news = L.slice(j, Math.min(k, j + 40));
-    if (olds.length === news.length) olds.forEach((o, n) => { if (likeness(o.text, news[n].text) >= 0.4) out.push([o, news[n]]); });
+    if (olds.length === news.length) olds.forEach((o, n) => { if (likeness(o.text, news[n].text) >= (olds.length === 1 ? 0.15 : 0.4)) out.push([o, news[n]]); });
     else {
       const used = new Set();
       for (const o of olds) {

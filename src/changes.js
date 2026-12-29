@@ -186,7 +186,7 @@ function routeSentences(files, put) {
 
 const bare = (s) => clean(s.replace(/[`"[\]:]/g, '').replace(/^public\./, ''), 60);
 function databaseSentences(files, put) {
-  const g = { create: [], drop: [], add: [], remove: [], index: [], unindex: [], value: [], rename: [], type: [], rebuild: [] };
+  const g = { create: [], drop: [], add: [], remove: [], index: [], unindex: [], value: [], rename: [], type: [], rebuild: [], wipe: [] };
   for (const f of files) {
     if (f.kind !== 'migration' && f.lang !== 'sql') continue;
     if (f.kind === 'test') continue;
@@ -202,6 +202,7 @@ function databaseSentences(files, put) {
       all(/\bCreateModel\(\s*name\s*=\s*["'](\w+)/g, (m) => g.create.push(m[1]));
       all(new RegExp(`\\bDROP\\s+TABLE\\s+${ID}`, 'gi'), (m) => made.has(bare(m[1])) || g.drop.push(bare(m[1])));
       all(/\b(?:drop_table|dropTable(?:IfExists)?|Schema::drop(?:IfExists)?)\s*\(?\s*[:"'`]([\w.]+)/g, (m) => g.drop.push(m[1]));
+      if (!/\b(?:WHERE|USING|LIMIT|JOIN)\b/i.test(q)) all(/(?:^|["'`(;])\s*(?:DELETE\s+FROM|TRUNCATE(?:\s+TABLE)?)\s+([^\s;,()]+)/gi, (m) => made.has(bare(m[1])) || g.wipe.push(bare(m[1])));
       if (table) {
         all(new RegExp(`\\bADD\\s+(?:COLUMN\\s+)?${ID}\\s+\\w`, 'gi'), (m) => /^(CONSTRAINT|PRIMARY|UNIQUE|INDEX|KEY|FOREIGN|CHECK|VALUE|FULLTEXT|COLUMN)$/i.test(bare(m[1])) || g.add.push(col(m[1])));
         all(new RegExp(`\\bDROP\\s+COLUMN\\s+${ID}`, 'gi'), (m) => g.remove.push(col(m[1])));
@@ -226,6 +227,7 @@ function databaseSentences(files, put) {
   const t = (l, one) => (new Set(l).size > 1 ? `${one}s` : one);
   if (g.drop.length) put(97, 'database', `Deletes the database ${t(g.drop, 'table')} ${join(g.drop)}`, g.drop.join(' '));
   if (g.remove.length) put(96, 'database', `Deletes the database ${t(g.remove, 'column')} ${join(g.remove)}`, g.remove.join(' '));
+  if (g.wipe.length) put(94, 'database', `Deletes every row in ${join(g.wipe)}`, g.wipe.join(' '));
   if (g.create.length) put(90, 'database', `Creates the database ${t(g.create, 'table')} ${join(g.create)}`, g.create.join(' '));
   if (g.add.length) put(86, 'database', `Adds the database ${t(g.add, 'column')} ${join(g.add)}`, g.add.join(' '));
   if (g.rename.length) put(86, 'database', `Renames the database ${t(g.rename, 'column')} ${join(g.rename)}`);
@@ -332,7 +334,7 @@ function conditionOf(code) {
   }
   // Go: if err := f(); err != nil
   const parts = s.replace(/\s*\{\s*$/, '').split(/;\s*/);
-  if (parts.length === 2 && /:?=/.test(parts[0]) && parts[1]) s = /^\w*err\s*[!=]=\s*nil$|^ok$/i.test(parts[1]) ? parts[0] : parts[1];
+  if (parts.length === 2 && /:?=/.test(parts[0]) && parts[1]) s = /^\w+\s*[!=]=\s*nil$|^!?ok$/i.test(parts[1]) ? parts[0] : parts[1];
   s = s.replace(/\s\{\s.*$/, '').replace(/\s*(?:\{|:|then)\s*$/, '').replace(/\s*(?:\band|\bor|&&|\|\|)?\s*\(?\s*$/, '');
   if (s[0] === '(' && !s.includes(')')) s = s.slice(1);
   return s.trim() || null;
@@ -440,7 +442,7 @@ function bodySentences(files, put, small) {
     const side = (t) => f.hunks.flatMap((h) => h.lines.filter((l) => l.t === t && l.code?.trim() && /\w{3}/.test(l.code)));
     const news = side('+');
     const olds = side('-');
-    if (!olds.length || olds.length !== news.length || olds.map((l) => squash(l.code)).sort().join('\n') !== news.map((l) => squash(l.code)).sort().join('\n') || olds.every((l, i) => squash(l.code) === squash(news[i].code))) continue;
+    if (olds.length < 2 || olds.length !== news.length || olds.map((l) => squash(l.code)).sort().join('\n') !== news.map((l) => squash(l.code)).sort().join('\n') || f.hunks.reduce((s, h) => s + pairLines(h).length, 0) >= olds.length) continue;
     put(58, 'order', `Changes the order of ${n(news.length, 'line')} in ${f.short}, such as ${tick(news[0].code, 90)}`, news[0].code);
   }
   const list = [...touched.values()].filter((t) => t.owner?.type === 'function').sort((a, b) => b.add + b.del - a.add - a.del);
