@@ -1,0 +1,82 @@
+# BIG PUSH ENERGY
+
+**Someone pushed code. Buck Pushwell is already yelling about it.**
+
+![Buck Pushwell, hit by foam spears, selling a commit](docs/spears.jpg)
+
+BIG PUSH ENERGY is an agent that lives on a [Fly.io Sprite](https://fly.io/sprites). It watches GitHub pushes, works out what
+changed, flags the risky parts and tells the team on Slack. Then Buck, a late-night TV salesman, *sells* the commit
+on The Push Channel, in a pitch written and voiced from the real diff.
+
+You can throw foam spears at him until he shuts up. You can also press Mute. The useful part doesn't need him:
+next to the TV is **the fine print**, with the verdict, what changed, each risk, what to check, and links to the exact lines.
+
+Built for Fly.io [Hack-mas 2026](https://fly.io/hackmas). His sweater is knitted from the diff: green stitches were added, red ones removed.
+
+## Try it
+
+Open the page, press **Turn on the TV**, change channels, throw things. Then paste a link to any public GitHub commit.
+The facts take seconds, Buck takes a minute or two.
+
+## How it works
+
+```
+git push ──> /hook (a doorbell) ──> GitHub connector: what really changed?
+                                          │
+                     rules, no AI:  facts, risks, verdict ──> Slack connector: calm, useful message
+                                          │                              │
+              small local model: the jokes, then a fact check            └─ "Watch the pitch"
+                                          │
+                       local voice ──> The Push Channel
+```
+
+- **Facts come from rules, jokes from AI.** `src/risks.js` finds things like dropped tables, removed login checks, committed secrets,
+  disabled TLS checks and invisible characters. The model never decides what is risky, and Buck's small print is read straight from the rules.
+- **Buck may exaggerate feelings, not facts.** Every line is checked twice: plain code looks for numbers, names and technologies that aren't in
+  the diff, then the model rereads its own lines as a strict fact checker. Lines that fail are replaced. It isn't perfect: trust the fine print.
+- **Free and local.** The writer is Qwen3.5-4B through llama.cpp, the voice is Kokoro-82M. Both run on the Sprite. No AI account, no AI key.
+- **It sleeps.** The model only stays in memory while it is needed, and the page hangs up its live connection after 3 quiet minutes, so the Sprite can nap.
+
+## No secrets on the Sprite
+
+- GitHub and Slack are reached through [Sprites connectors](https://docs.fly.io/sprites/sprites-2/connectors). The tokens stay with Fly.io.
+- The webhook needs no secret either. It is only a doorbell: whatever arrives is thrown away, and the agent asks GitHub itself.
+- Commit text is untrusted. It can't reach a shell, HTML or Slack formatting, secrets found in a diff are hidden everywhere, and the model has no tools to misuse.
+- A visitor's link is read anonymously, never through the owner's connector, so nobody can use the demo to look into private repos.
+- Pushes to repos marked `"private": true` are never listed on the page; only the unguessable link in Slack opens them.
+- The public demo is limited per visitor, per day and by queue length.
+
+## Run it
+
+You need Node 22+, x64 Linux (WSL works), about 4 GB of memory and 3.5 GB of disk.
+
+```bash
+git clone https://github.com/bardhojorgo22-beep/big-push-energy && cd big-push-energy
+bash scripts/setup.sh     # downloads the model, the voice and llama.cpp
+npm start                 # http://localhost:8080
+npm test
+```
+
+On a Sprite, with [flyctl](https://fly.io/docs/flyctl/install/) signed in:
+
+```bash
+ORG=my-org WATCH=me/my-repo SLACK_CHANNEL=C0123456789 scripts/deploy.sh
+```
+
+Then connect GitHub and Slack under **Connectors** in the Fly.io dashboard, allow this Sprite to use them, invite the Slack app to the channel,
+and add `https://<your sprite>/hook` as a webhook for pushes on the repo.
+
+## Good to know
+
+- The rules read patterns, not meaning. "Looks calm" is not a code review.
+- The dangerous commits on the sample channels come from a [pretend shop](https://github.com/bardhojorgo22-beep/big-push-energy/tree/demo-shop) and are bad on purpose. The samples were made by the agent itself; we picked good takes.
+- `DEVLOG.md` shows how it was built, with real output, including the pitches that went wrong.
+
+## Credits
+
+Buck, the set, the lettering and the sound effects are original, drawn and synthesised in code. Built by Joani with Claude Code.
+Model: [Qwen3.5-4B](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) (Apache-2.0). Voice: [Kokoro-82M](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) (Apache-2.0).
+Runtime: [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT), [kokoro-js](https://www.npmjs.com/package/kokoro-js) (Apache-2.0).
+A few test fixtures are small public commits from other projects, under their own licenses (`test/fixtures/manifest.json`).
+
+[MIT](LICENSE)

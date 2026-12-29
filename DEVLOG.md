@@ -1,0 +1,64 @@
+# DEVLOG
+
+Real output, copied from the terminal, with the bad parts left in.
+
+## 29 December: can a small free model sell a diff?
+
+This was the part most likely to fail, so it came first. No page, no server: a real commit goes in, a voiced pitch should come out.
+
+**The voice.** Kokoro-82M on a laptop processor, one pitch of six lines:
+
+```
+20606ms 29.92
+```
+
+About 30 seconds of speech in 20. To check that the "TV studio" processing hadn't made it unintelligible, a speech recogniser listened to the file:
+
+> But wait, there's more, the timeout goes from 5 seconds to 30, that's a whole nap. Yours for four easy payments of one code review.
+> Side effects may include a removed login check in srcoff.js line 42. Ask your reviewer if this commit is right for you.
+
+It said "srcoff.js" for `src/auth.js`. Everything else was right, even the small print at double speed.
+
+**The writer, first try** (Qwen3.5-2B, Flask commit "fix example typo"):
+
+```
+reveal: Introducing the Typo-Proof-Proof! It catches every single typo before they break your app!
+```
+
+Funny, and false. The commit fixed one typo; it catches nothing. A salesman who lies about code is useless, so three things were added:
+
+1. The model first fills in two plain fields, `before` and `after`, and only then writes jokes.
+2. `pitch-check.js` rejects numbers, names and technologies that aren't in the diff, and big promises such as "every single typo".
+3. The model rereads its own lines as a strict fact checker.
+
+The third one, tested on lines we knew were true or false (5 false, 11 true):
+
+```
+invented-auth-change | should flag: demo,but_wait | flagged: hook (...every minute); demo (...a login check every minute.); but_wait (...photos load faster.) | 23.0s
+real-dependency-bump | should flag: hook,but_wait | flagged: hook (...a version of the username package that no longer exists.); but_wait (...a brand new login screen.) | 18.1s
+redis-prec | should flag: nothing | flagged: nothing | 20.0s
+flask-typo | should flag: reveal | flagged: reveal (...automatically catches and fixes typos...) | 17.7s
+```
+
+All 5 caught, 1 false alarm. A small test, but a clear one.
+
+**Choosing the model.** Same Redis commit, "Fix redis-benchmark crash with --precision 0":
+
+| Model | What Buck said | |
+|---|---|---|
+| Qwen3.5-2B | "When you type '0', it counts '0' before '1'. Now it counts '0' before '3'." | fast, nonsense |
+| Gemma 4 E2B | "When precision is zero, it now defaults to three figures! No more crashes, just smooth running!" | right, a bit flat, twice broke off its JSON |
+| **Qwen3.5-4B** | "Before, zero precision meant total chaos and a hard crash! Now it just picks three and keeps running!" | right and funny |
+
+The first comparison had to be thrown away: both models were running at once on the same port, so one may have answered for the other.
+
+**The price of honesty is time.** Two tries with fact checks took 95 seconds on the laptop. So the page shows the facts as soon as the rules are done, and Buck arrives later.
+
+**What the tests caught.** A visitor who pasted the address of a private commit could have been handed the pitch made for the owner's Slack.
+Fixed before anything was online; there is a test for it now.
+
+**When the model doesn't start,** a template takes over. It happened by accident during testing, and the danger was still read out:
+
+```
+yell: But wait, there's a catch! Deletes the database columns users.phone and users.backup_email!
+```
