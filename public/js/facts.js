@@ -16,6 +16,9 @@ function when(iso) {
   return Number.isNaN(+d) ? "" : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
+/** `code` in a sentence becomes <code>, still as plain text nodes */
+export const withCode = (t) => t.split("`").map((x, i, all) => (i % 2 && i < all.length - 1 ? h("code", { class: "in" }, x) : x));
+
 export function renderFacts(root, ep, { back } = {}) {
   const { commit: c = {}, facts: f = {}, pitch = {} } = ep, risks = f.risks ?? [], files = f.files ?? [];
   const [head, line, shape, colour, mark] = VERDICTS[f.verdict] ?? VERDICTS.look;
@@ -38,7 +41,7 @@ export function renderFacts(root, ep, { back } = {}) {
       h("p", { class: "who" }, bdi(c.author || "Unknown author", 80), " in ", bdi(c.repo, 140), c.branch ? [" on ", bdi(c.branch, 80)] : "", when(c.date) ? `, ${when(c.date)}` : "", c.count > 1 ? `, ${num(c.count)} commits` : ""),
       h("p", {}, link(githubUrl(c.url), `See ${clean(c.shortSha || String(c.sha ?? "").slice(0, 7), 12)} on GitHub`))),
     h("h3", {}, "What changed"),
-    h("ul", { class: "changes" }, (f.changes?.length ? f.changes : ["No summary available. See the files below."]).map((t) => h("li", { dir: "auto" }, clean(t, 400)))),
+    h("ul", { class: "changes" }, (f.changes?.length ? f.changes : ["No summary available. See the files below."]).map((t) => h("li", { dir: "auto" }, withCode(clean(t, 400))))),
     h("h3", {}, risks.length ? "Check before you ship" : "Risks"),
     risks.length ? h("ul", { class: "risks" }, risks.map((r) => h("li", {},
       h("h4", {}, h("span", { class: `lvl ${LEVEL[r.level] ? r.level : "low"}` }, LEVEL[r.level] ?? LEVEL.low), clean(r.title, 160)),

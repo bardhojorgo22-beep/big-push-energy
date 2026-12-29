@@ -2,6 +2,7 @@ import test from "node:test"; import assert from "node:assert/strict"; import { 
 const src = "Raises the session timeout from 15 to 60 minutes in src/auth.js. Rejects more than 16384 masters. const SESSION_MINUTES = 60; retryUpload(). Drops Python 3.10";
 const ok = (t, k = "demo") => assert.deepEqual(lineProblems(k, t, src), []), bad = (t, re, k = "demo") => assert.match(lineProblems(k, t, src).join("; "), re);
 test("true lines pass", () => { ok("Your session now lasts sixty minutes instead of fifteen!"); ok("More than 16,384 masters? Rejected!"); ok("It calls retryUpload() just once!"); ok("Try 16385 masters and it says no!"); ok("Python 3.10 is out of here!"); ok("Sixteen thousand three hundred eighty four masters!"); });
+test("gadget numbers are fine, and open no other door", () => { ok("Meet the Login Stretcher 3000!", "reveal"); bad("Now 90 minutes!", /90/); bad("Ninety times!", /ninety/); });
 test("invented facts are caught", () => { bad("Now it lasts ninety minutes!", /ninety/); bad("It is 45 times quicker!", /45/); bad("It lives in src/login.js now!", /login/); bad("It calls fetchUser() twice!", /fetchUser/); bad("Now written in Rust!", /rust/); });
 test("big promises are caught", () => { bad("It catches every single typo!", /too much/); bad("It will never crash again!", /too much/); });
 test("prices may be silly", () => ok("Only 19 dollars and 99 cents, plus nine free knives!", "offer"));
@@ -18,7 +19,7 @@ test("a bad line is borrowed from another try, and the real risk is always read 
   const answers = [{ ...good, demo: "It is ninety times faster now and works on every computer in the world!" }, { ...good, product: "The Other One" }]; let n = 0;
   const risk = { id: "x", level: "high", title: "The login check is gone", why: "w", check: "Put it back before shipping", file: "a.js", line: 1 };
   const a = { commit: { repo: "o/r", sha: "a".repeat(40), title: "t" }, facts: { changes: ["Raises the timeout"], files: [{ path: "a.js", kind: "code" }], risks: [risk], verdict: "stop", additions: 9, deletions: 1, filesChanged: 1 }, forModel: src };
-  const p = await writePitch(a, { askModel: async (_, schema) => schema.properties.demo.type === "object" ? { hook: { verdict: "true" }, reveal: { verdict: "joke" }, demo: { verdict: "true" }, but_wait: { verdict: "false", claim: "x" } } : answers[Math.min(n++, 1)] });
-  assert.equal(p.writer, "model"); assert.match(p.lines[2].text, /sixty/); assert.match(p.lines[3].text, /a catch! The login check is gone/); assert.match(p.lines[5].text, /Side effects may include: The login check is gone/);
+  const p = await writePitch(a, { askModel: async (_, schema) => schema.properties.demo.type === "object" ? { tagline: { verdict: "joke" }, hook: { verdict: "true" }, reveal: { verdict: "joke" }, demo: { verdict: "true" }, but_wait: { verdict: "false", claim: "x" } } : answers[Math.min(n++, 1)] });
+  assert.equal(p.writer, "model"); assert.match(p.lines[2].text, /sixty/); assert.match(p.lines[3].text, /a catch! The login check is gone/); assert.match(p.lines[5].text, /Side effects: The login check is gone/);
   const t = await writePitch(a, { askModel: async () => { throw new Error("no model"); } }); assert.equal(t.writer, "template"); assert.equal(t.lines.length, 6);
 });

@@ -62,3 +62,30 @@ Fixed before anything was online; there is a test for it now.
 ```
 yell: But wait, there's a catch! Deletes the database columns users.phone and users.backup_email!
 ```
+
+## 29 December, later: the first five channels, and a commit nobody prepared
+
+The laptop ran out of memory while making the samples (writer and voice together need about 4 GB), so now they take turns, on the Sprite too.
+For the samples the same model file ran on the laptop's graphics card: five pitches in 64 seconds instead of about two minutes each.
+
+A slogan slipped past the fact check, because slogans weren't being checked. The commit retries a failed card payment and makes sure nobody pays twice:
+
+```
+The Never-Empty Card Holder -- Don't pay once! Pay three times, folks!
+```
+
+They are checked now. The first version of that check was too strict with the opening line, which is allowed to be a silly scene.
+
+Then the real test, through the real page, on the processor only: `redis/redis@a4bb354`, which the agent had not been given as a sample.
+
+```
+0s reading
+2s writing facts
+```
+
+The facts were on screen after 2 seconds; the voiced show (27.7 seconds long) was finished within about two minutes:
+
+> Before you could write past the end of the array and crash. Now it says NO and saves your RAM!
+> But wait, there's more! It also upgrades the math from float to double so your calculations don't wobble!
+
+The first part is right. "Saves your RAM" is Buck being Buck, and it got past both checks. Trust the fine print.

@@ -1,0 +1,27 @@
+[
+ {
+  "id": "login",
+  "label": "Login",
+  "blurb": "A pretend shop: a longer session, and one login check that went missing"
+ },
+ {
+  "id": "cleanup",
+  "label": "Cleanup",
+  "blurb": "A pretend shop: a cleanup that deletes real data"
+ },
+ {
+  "id": "redis",
+  "label": "Redis",
+  "blurb": "A real commit from redis/redis"
+ },
+ {
+  "id": "typo",
+  "label": "Typo",
+  "blurb": "A pretend shop: the smallest commit there is"
+ },
+ {
+  "id": "retry",
+  "label": "Payment",
+  "blurb": "A pretend shop: payments that try again"
+ }
+]

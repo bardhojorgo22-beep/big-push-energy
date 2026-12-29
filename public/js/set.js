@@ -115,8 +115,8 @@ export function lowerThird(pitch, verdict) {
     <path d="M18 368H622L606 436H2Z" fill="#000" opacity=".45" transform="translate(6 6)"/><path d="M18 368H622L606 436H2Z" fill="url(#l3)"/><path d="M18 368H622L619 375H23Z" fill="#fff" opacity=".75"/><path d="M4 430H607L606 436H2Z" fill="#000" opacity=".5"/><path d="M18 368H24L8 436H2Z" fill="#fff" opacity=".5"/><path d="M0 436H640V451H0Z" fill="${d}"/>`));
   const name = clean(pitch.product, 60) || "Mystery commit";
   const t = lettering(name, { size: 38, width: 560, fill: verdict === "calm" ? "#fff" : ["#fff", "#ffe98a", "#ffb800"], edge: "#12083a", side: verdict === "calm" ? "#4a4e3c" : "#ff2f92", depth: 1.3, slant: .18 });
-  g.append(at(t, 308, 392));
-  const tag = s("text", { x: 308, y: 426, "text-anchor": "middle", "font-family": "Arial, Helvetica, sans-serif", "font-weight": 700, "font-style": "italic", "font-size": 15.5, fill: "#fff" });
+  g.append(at(t, 308, 388));
+  const tag = s("text", { x: 308, y: 429, "text-anchor": "middle", "font-family": "Arial, Helvetica, sans-serif", "font-weight": 700, "font-style": "italic", "font-size": 15.5, fill: "#fff" });
   tag.textContent = clean(pitch.tagline, 90);
   if (tag.textContent.length > 66) tag.setAttribute("textLength", 565), tag.setAttribute("lengthAdjust", "spacingAndGlyphs");
   g.append(tag);

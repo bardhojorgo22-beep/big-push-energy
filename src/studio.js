@@ -17,10 +17,13 @@ const MAX_WAITING = 5, KEEP_VISITOR = 80, KEEP_WATCH = 200;
 /** While there is work, a Sprite must not fall asleep between two requests. Harmless anywhere else. */
 function stayAwake() { execFile("sprite-env", ["keep-awake", "--for", "3m"], { timeout: 5000 }, () => {}); }
 
+/** The writer needs about 3 GB. If nobody is waiting for it, it leaves before the voice comes in. */
+async function restWriter() { (await import("./model.js")).stopModel(); }
+
 export class Studio {
   constructor({ data = process.env.BPE_DATA || path.resolve("data"), samples = path.resolve("samples"), config, parts = {} } = {}) {
     Object.assign(this, { data, samplesDir: samples, config, waiting: [], jobs: new Map(), onEpisode: () => {}, live: true });
-    this.parts = { analyze, writePitch, speak, github, slack, listConnectors, stayAwake, ...parts };
+    this.parts = { analyze, writePitch, speak, github, slack, listConnectors, stayAwake, restWriter, ...parts };
   }
 
   async open() {
@@ -86,7 +89,7 @@ export class Studio {
     try {
       j.state = "reading"; const raw = await j.fetch(); const a = this.parts.analyze(raw);
       j.preview = { commit: a.commit, facts: a.facts }; j.state = "writing"; const pitch = await this.parts.writePitch(a);
-      j.state = "voicing"; const id = newId(); let audio = null;
+      await this.parts.restWriter(); j.state = "voicing"; const id = newId(); let audio = null;
       try {
         const v = await this.parts.speak(pitch.lines, path.join(this.data, "audio", `${id}.wav`));
         pitch.lines = v.lines; audio = { url: `/audio/${id}.wav`, duration: v.duration, envelope: v.envelope };

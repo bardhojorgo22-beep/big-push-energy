@@ -1,7 +1,32 @@
 [
- { "id": "login", "label": "No more logins", "blurb": "A pretend shop: a longer session, and one login check that went missing", "url": "https://github.com/bardhojorgo22-beep/big-push-energy/commit/9f05cd55880d90c5cc77ad51631e9385e348df10" },
- { "id": "cleanup", "label": "Dropped columns", "blurb": "A pretend shop: a cleanup that deletes real data", "url": "https://github.com/bardhojorgo22-beep/big-push-energy/commit/e89aa9e91908e26868228fe399977ca2c03917bf" },
- { "id": "redis", "label": "Redis crash", "blurb": "A real commit from redis/redis", "url": "https://github.com/redis/redis/commit/e87fb44daec432e9da9b34c77222eb3fb7501dd3" },
- { "id": "typo", "label": "One letter", "blurb": "A pretend shop: the smallest commit there is", "url": "https://github.com/bardhojorgo22-beep/big-push-energy/commit/b09dc0515549e87f4372e3f6651ac0e5086f8255" },
- { "id": "retry", "label": "Card retry", "blurb": "A pretend shop: payments that try again", "url": "https://github.com/bardhojorgo22-beep/big-push-energy/commit/d825998b43d8f1054f3f8e87291eef285d24cbf0" }
+ {
+  "id": "login",
+  "label": "Login",
+  "blurb": "A pretend shop: a longer session, and one login check that went missing",
+  "url": "https://github.com/bardhojorgo22-beep/big-push-energy/commit/9f05cd55880d90c5cc77ad51631e9385e348df10"
+ },
+ {
+  "id": "cleanup",
+  "label": "Cleanup",
+  "blurb": "A pretend shop: a cleanup that deletes real data",
+  "url": "https://github.com/bardhojorgo22-beep/big-push-energy/commit/e89aa9e91908e26868228fe399977ca2c03917bf"
+ },
+ {
+  "id": "redis",
+  "label": "Redis",
+  "blurb": "A real commit from redis/redis",
+  "url": "https://github.com/redis/redis/commit/e87fb44daec432e9da9b34c77222eb3fb7501dd3"
+ },
+ {
+  "id": "typo",
+  "label": "Typo",
+  "blurb": "A pretend shop: the smallest commit there is",
+  "url": "https://github.com/bardhojorgo22-beep/big-push-energy/commit/b09dc0515549e87f4372e3f6651ac0e5086f8255"
+ },
+ {
+  "id": "retry",
+  "label": "Payment",
+  "blurb": "A pretend shop: payments that try again",
+  "url": "https://github.com/bardhojorgo22-beep/big-push-energy/commit/d825998b43d8f1054f3f8e87291eef285d24cbf0"
+ }
 ]

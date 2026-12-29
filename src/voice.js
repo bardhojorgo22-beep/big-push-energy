@@ -6,16 +6,17 @@ export const RATE = 24000;
 const VOICE = process.env.BPE_VOICE || "am_fenrir";
 // speed is given to the voice model; pitch > 1 raises the voice afterwards (which also speeds it up)
 const MOODS = {
-  yell: { speed: 1.08, pitch: 1.07, drive: 3.2, gain: 1, room: 0.16, gap: 0.22 },
-  normal: { speed: 1.12, pitch: 1.03, drive: 2.0, gain: 0.86, room: 0.08, gap: 0.2 },
-  whisper: { speed: 1.0, pitch: 0.97, drive: 1.2, gain: 0.6, room: 0.03, gap: 0.3 },
-  legal: { speed: 1.5, pitch: 1.05, drive: 1.6, gain: 0.62, room: 0, gap: 0.15 },
+  yell: { speed: 1.24, pitch: 1.07, drive: 3.2, gain: 1, room: 0.16, gap: 0.16 },
+  normal: { speed: 1.26, pitch: 1.03, drive: 2.0, gain: 0.86, room: 0.08, gap: 0.15 },
+  whisper: { speed: 1.14, pitch: 0.97, drive: 1.2, gain: 0.6, room: 0.03, gap: 0.2 },
+  legal: { speed: 1.62, pitch: 1.05, drive: 1.6, gain: 0.62, room: 0, gap: 0.15 },
 };
 
 /** How a line is said aloud: code names become words, symbols go away. The caption keeps the original. */
 export function spoken(text) {
   return text
     .replace(/https?:\/\/\S+/g, "the link")
+    .replace(/\bsrc\b/g, "source").replace(/\bauth\b/gi, "awth").replace(/\b(\w)-(?=\w-|\w\b)/g, "$1 ")
     .replace(/[`*_~#<>{}[\]|\\^]+/g, " ")
     .replace(/\(\)/g, "")
     .replace(/--?([a-z])/gi, " $1")
