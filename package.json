@@ -1,0 +1,9 @@
+{
+  "name": "big-push-energy",
+  "version": "0.1.0",
+  "description": "A late-night TV salesman who lives on a Fly.io Sprite, reads your GitHub pushes and yells what changed.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node src/server.js", "test": "node --test --test-reporter=dot" }
+}
