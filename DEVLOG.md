@@ -89,3 +89,25 @@ The facts were on screen after 2 seconds; the voiced show (27.7 seconds long) wa
 > But wait, there's more! It also upgrades the math from float to double so your calculations don't wobble!
 
 The first part is right. "Saves your RAM" is Buck being Buck, and it got past both checks. Trust the fine print.
+
+## 30 December: can a stranger install it?
+
+First try: no. Files edited on Windows had Windows line endings, and `deploy.sh` broke on them:
+
+```
+scripts/deploy.sh: line 32: syntax error: unexpected end of file from `{' command on line 8
+```
+
+Fixed, and `.gitattributes` now keeps it that way. Then a fresh clone of the public repo, `scripts/setup.sh`, and one commit from the pretend shop,
+on the laptop's processor with the 45-second writing budget the Sprite will get (the 2.7 GB model file was already on disk, so its download isn't in the time):
+
+```
+setup done
+real	1m54.977s
+0s reading
+1s writing
+60s voicing
+80s done
+```
+
+Not tried yet: a real Sprite, real connectors, real Slack.
