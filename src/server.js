@@ -73,7 +73,9 @@ export function createApp({ studio, limits = new Limits(), publicDir = path.reso
 
 if (import.meta.main ?? process.argv[1]?.endsWith("server.js")) {
   const studio = new Studio(); await studio.open();
-  const app = createApp({ studio }); app.requestTimeout = 20_000;
+  const env = (k, d) => (process.env[k] ? +process.env[k] : d);
+  const limits = new Limits({ everyoneDay: env("BPE_PITCHES_A_DAY", 10), total: env("BPE_PITCHES_TOTAL", Infinity), file: path.join(studio.data, "limits.json") });
+  const app = createApp({ studio, limits }); app.requestTimeout = 20_000;
   app.listen(+(process.env.PORT || 8080), process.env.HOST || "0.0.0.0", () => console.log("THE PUSH CHANNEL is on air, port", app.address().port));
   for (const s of ["SIGTERM", "SIGINT"]) process.on(s, async () => { await studio.close(); process.exit(0); });
 }

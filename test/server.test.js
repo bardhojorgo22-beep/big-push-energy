@@ -32,7 +32,7 @@ test("a visitor's commit becomes an episode with sound; the same commit isn't ma
     assert.equal((await s.call("/api/state")).json.episodes.length, 0, "strangers' commits are not listed for everyone");
   } finally { await s.end(); } });
 test("limits: per visitor, for everyone, and failures are given back", async () => {
-  const s = await setup({ limits: new Limits({ perHour: 2, everyoneDay: 5 }) }); try {
+  const s = await setup({ limits: new Limits({ perHour: 2, everyoneDay: 5, total: 5 }) }); try {
     const f = await s.call("/api/pitch", link("f", "gone/r")); const j = await s.finish(f.json.job); assert.match(j.error, /doesn't know/);
     for (const c of "ab") await s.finish((await s.call("/api/pitch", link(c))).json.job);
     const no = await s.call("/api/pitch", link("c")); assert.equal(no.status, 429); assert.match(no.json.error, /rest his voice/); assert.equal((await s.call("/api/state")).json.live.leftToday, 3);
@@ -65,3 +65,9 @@ test("if the voice breaks, the pitch still airs with captions", async () => {
   const s = await setup({ parts: { speak: async () => { throw new Error("no voice"); } } }); try {
     const j = await s.finish((await s.call("/api/pitch", link("a"))).json.job); const e = (await s.call(`/api/episodes/${j.episodeId}`)).json; assert.equal(e.audio, null); assert.ok(e.pitch.lines[0].end > 1);
   } finally { await s.end(); } });
+
+test("the shared count survives a restart, and the last pitch is the last", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "bpe-l-")), file = path.join(dir, "limits.json"), make = () => new Limits({ perHour: 9, perDay: 9, everyoneDay: 9, total: 3, file });
+  let l = make(); assert.equal(l.take("a"), null); assert.equal(l.take("b"), null); l = make(); assert.equal(l.leftToday(), 1); assert.equal(l.take("c"), null); assert.match(l.take("d"), /one dollar/); l.refund("c"); l = make(); assert.equal(l.leftToday(), 1);
+  assert.deepEqual(Object.keys(JSON.parse(await fs.readFile(file, "utf8"))), ["all", "used"], "nothing about visitors is kept"); await fs.rm(dir, { recursive: true });
+});
