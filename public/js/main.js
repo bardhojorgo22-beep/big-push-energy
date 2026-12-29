@@ -62,7 +62,7 @@ function drawState() {
     h("li", { class: on(st.slack) ? "on" : "off" }, on(st.slack) ? "Slack connected" : "Slack not connected"),
     h("li", { class: watching.length ? "on" : "off" }, watching.length ? ["Watching ", h("bdi", {}, watching[0]), watching.length > 1 ? ` and ${plural(watching.length - 1, "more repo", "more repos")}` : ""] : "Watching no repos yet"));
   const live = state.live ?? {}, left = Number(live.leftToday) || 0;
-  $("#left").textContent = !live.enabled ? "Live pitches are off right now. The sample channels and reruns still work." : left > 0 ? `${plural(left, "live pitch", "live pitches")} left today. It takes about a minute.` : "Today's live pitches are used up. The sample channels and reruns still work.";
+  $("#left").textContent = !live.enabled ? "Live pitches are off right now. The sample channels and reruns still work." : left > 0 ? `${plural(left, "live pitch", "live pitches")} left today. The facts take seconds, Buck takes a minute or two.` : "Today's live pitches are used up. The sample channels and reruns still work.";
   $("#sell").disabled = busy || !live.enabled || left < 1;
   const list = state.episodes ?? [];
   $("#reruns").replaceChildren(...(list.length ? list.slice(0, 12).map((e) => {
@@ -125,7 +125,7 @@ addEventListener("popstate", () => { const id = new URLSearchParams(location.sea
 
 // ---------- a visitor's own commit ----------
 const STEPS = ["Waiting in line", "Reading the real diff", "Writing the pitch", "Recording the voice"];
-const NOTES = { queued: (j) => (j.ahead > 0 ? `${plural(j.ahead, "commit")} ahead of yours. Please hold.` : "You are next."), reading: () => "Fetching the diff from GitHub and checking it for risks.", writing: () => "A small local model is writing the pitch. It is slow and very proud.", voicing: () => "Buck is in the booth. He does his own reverb." };
+const NOTES = { queued: (j) => (j.ahead > 0 ? `${plural(j.ahead, "commit")} ahead of yours. Please hold.` : "You are next."), reading: () => "Fetching the diff from GitHub and checking it for risks.", writing: () => "The facts are ready in the fine print. A small local model is writing the pitch, then checking it for fibs.", voicing: () => "Buck is in the booth. He does his own reverb." };
 
 $("#pitch").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -141,13 +141,15 @@ $("#pitch").addEventListener("submit", async (e) => {
   try {
     show.breakCard(STEPS, 0, "Sending your commit to the studio.");
     const { job } = await api("/api/pitch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) });
-    let last = "", misses = 0;
-    for (const end = Date.now() + 6 * 60e3; ; await new Promise((r) => setTimeout(r, 1000))) {
+    let last = "", misses = 0, shown = false;
+    for (const end = Date.now() + 12 * 60e3; ; await new Promise((r) => setTimeout(r, 1000))) {
       if (Date.now() > end) throw new Error("This one is taking too long. Try a smaller commit, or come back in a few minutes.");
       let j;
       try { j = await api(`/api/jobs/${encodeURIComponent(job)}`); misses = 0; } catch (err) { if (err.status || ++misses > 4) throw err; continue; }
       if (j.state === "failed") throw new Error(clean(j.error, 240) || "The pitch did not work out. Try another commit.");
       if (j.state === "done") { await open(j.episodeId, { play: true }); input.value = ""; break; }
+      // the useful part is ready long before the jokes are
+      if (!shown && j.preview?.facts && j.preview.commit) { shown = true; renderFacts(facts, { ...j.preview, pitch: {} }); say("The facts are ready. The pitch is still being written."); }
       const note = NOTES[j.state]?.(j) ?? "Working on it.";
       if (note !== last) { show.breakCard(STEPS, ["queued", "reading", "writing", "voicing"].indexOf(j.state), last = note); say(note); }
     }

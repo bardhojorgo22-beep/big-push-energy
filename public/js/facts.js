@@ -48,7 +48,7 @@ export function renderFacts(root, ep, { back } = {}) {
       r.evidence ? h("code", { class: "ev", dir: "ltr" }, bdi(r.evidence, 200)) : null))) : h("p", {}, "The rules found nothing risky in this diff. They check patterns, not meaning, so a quick read is still a good idea."),
     h("h3", {}, `${plural(f.filesChanged ?? files.length, "file")}, `, h("span", { class: "add" }, `+${num(f.additions)}`), h("span", { class: "del" }, `−${num(f.deletions)}`)),
     h("table", { class: "files" }, h("caption", { class: "sr" }, "Files changed, with their kind and lines added and removed"), body), more ?? "",
-    h("details", {}, h("summary", {}, "What Buck says, in writing"), (pitch.lines ?? []).map((l) => h("p", { dir: "auto" }, clean(l.text, 400))),
+    !pitch.lines?.length ? "" : h("details", {}, h("summary", {}, "What Buck says, in writing"), (pitch.lines ?? []).map((l) => h("p", { dir: "auto" }, clean(l.text, 400))),
       h("p", { class: "knit" }, pitch.writer === "model" ? "Jokes by a small local AI model, checked against the facts above. The facts are from rules, not AI." : "This pitch came from a template. The facts above are from rules, not AI.")),
     h("p", { class: "knit" }, "Buck’s sweater is knitted from this diff. Each striped row is a file: green stitches were added, red ones removed."));
 }
