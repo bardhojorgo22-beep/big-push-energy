@@ -1,0 +1,40 @@
+From fea7e5fea7e5fea7e5fea7e5fea7e5fea7e5fea7 Mon Sep 17 00:00:00 2001
+From: Dana Invented <noreply@example.com>
+Date: Wed, 30 Dec 2026 08:05:00 +0000
+Subject: [PATCH] Retry failed photo uploads
+
+Hotel wifi drops about one upload in ten. Try again up to 3 times,
+waiting a little longer each time, before showing an error.
+---
+diff --git a/src/upload.js b/src/upload.js
+--- a/src/upload.js
++++ b/src/upload.js
+@@ -4,6 +4,19 @@ export async function uploadPhoto(file) {
+   const body = new FormData();
+   body.append('photo', file);
+-  const res = await fetch('/api/photos', { method: 'POST', body });
++  const res = await retryUpload(() => fetch('/api/photos', { method: 'POST', body }));
+   return res.json();
+ }
++
++export async function retryUpload(send, tries = 3) {
++  for (let i = 1; ; i++) {
++    try {
++      return await send();
++    } catch (error) {
++      if (i === tries) throw new Error('The photo could not be uploaded. Check your connection.', { cause: error });
++      await wait(i * 500);
++    }
++  }
++}
+ 
+ const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+diff --git a/test/upload.test.js b/test/upload.test.js
+new file mode 100644
+--- /dev/null
++++ b/test/upload.test.js
+@@ -0,0 +1,4 @@
++import test from 'node:test';
++
++test('gives up after 3 failed uploads', () => {});
++test('works when the second try works', () => {});

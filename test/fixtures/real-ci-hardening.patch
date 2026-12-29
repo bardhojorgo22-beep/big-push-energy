@@ -1,0 +1,36 @@
+From 1000d9999b5390900577a46f7fd51e9f8a1ec9b5 Mon Sep 17 00:00:00 2001
+From: John Gee <noreply@example.com>
+Date: Thu, 10 Dec 2026 11:22:03 +1300
+Subject: [PATCH] Harden GitHub actions with persist-credentials:false (#2705)
+
+---
+ .github/workflows/codeql-analysis.yml | 2 ++
+ .github/workflows/tests.yml           | 2 ++
+ 2 files changed, 4 insertions(+)
+
+diff --git a/.github/workflows/codeql-analysis.yml b/.github/workflows/codeql-analysis.yml
+index dbe67e87a..7b57689d9 100644
+--- a/.github/workflows/codeql-analysis.yml
++++ b/.github/workflows/codeql-analysis.yml
+@@ -27,6 +27,8 @@ jobs:
+     steps:
+     - name: Checkout repository
+       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++      with:
++        persist-credentials: false
+ 
+     # Initializes the CodeQL tools for scanning.
+     - name: Initialize CodeQL
+diff --git a/.github/workflows/tests.yml b/.github/workflows/tests.yml
+index 75e2d1a4a..6a6515683 100644
+--- a/.github/workflows/tests.yml
++++ b/.github/workflows/tests.yml
+@@ -17,6 +17,8 @@ jobs:
+ 
+     steps:
+     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++      with:
++        persist-credentials: false
+     - name: Use Node.js ${{ matrix.node-version }}
+       uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+       with:
