@@ -1,0 +1,385 @@
+// The show: one clock drives captions, mouth, poses, cuts and stickers. Frames are only drawn while something moves.
+import { $, h, s, clean, calmMotion, plural } from "./dom.js";
+import { makeBuck } from "./buck.js";
+import * as set from "./set.js";
+import { lettering } from "./letters.js";
+import { Spears } from "./spears.js";
+import { sfx, setOn, unlock } from "./sound.js";
+
+const BUCK = [250, 229], HITS_TO_QUIET = 6;
+const CAMS = { wide: [320, 240, 1], buck: [262, 206, 1.17], face: [258, 172, 1.62], mid: [262, 196, 1.34], product: [500, 296, 1.72], card: [262, 262, 1.17] };
+const BEATS = {
+  look: { yell: ["hype", "present", "slam", "viewer", "wow"], normal: ["present", "me", "viewer", "shrug"], whisper: ["secret"], legal: ["legal"] },
+  stop: { yell: ["wow", "slam", "worry", "viewer"], normal: ["worry", "present", "viewer", "shrug"], whisper: ["secret"], legal: ["legal"] },
+  calm: { yell: ["present", "shrug", "bored"], normal: ["bored", "present", "shrug"], whisper: ["secret"], legal: ["legal"] },
+};
+const BEGGING = ["Hello?", "Is this thing on?", "I can see you", "My mouth is moving", "I practised this", "Press M", "Please. Press M", "Read my lips", "I will wait"];
+const OUCH = ["OOF! That is foam. I can tell. I am a professional.", "HEY! This blazer is a rental!", "ACK! We have a store policy on spears!", "OW! Emotionally!", "HMPH! I sell those, you know."];
+const WIG = "NOT THE HAIR! That is my real hair. It was expensive.";
+const STAND = "HEY! You break it, you merge it!";
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Cuts a line into caption-sized pieces with times, weighted by length. */
+export function captionsFor(lines, max = 74) {
+  const out = [];
+  for (const l of lines ?? []) {
+    const text = clean(l.text, 400).replace(/\S{25,}/g, (w) => w.match(/.{1,24}/gu).join(" ")), parts = [], room = Math.min(max, (text.length / Math.ceil(text.length / max)) * 1.12 + 4); // even pieces, no lonely last word
+    let cur = "";
+    for (const w of text.split(" ")) {
+      if (cur && (cur + " " + w).length > room) { parts.push(cur); cur = w; } else cur = cur ? cur + " " + w : w;
+    }
+    if (cur) parts.push(cur);
+    const sum = parts.reduce((n, p) => n + p.length, 0) || 1;
+    let t = l.start;
+    for (const p of parts) { const d = ((l.end - l.start) * p.length) / sum; out.push({ text: p, start: t, end: t + d }); t += d; }
+  }
+  return out;
+}
+
+export class Show {
+  constructor({ onState, say }) {
+    Object.assign(this, { onState, say, state: "off", muted: false, t: 0, hits: 0, line: -1, beat: 0, keepUntil: 0, raf: 0, last: 0, sound: false });
+    this.bg = $("#bg"); this.actors = $("#actors"); this.gfx = $("#gfx"); this.cam = $("#cam"); this.cc = $("#cc"); this.cardEl = $("#card");
+    this.buck = makeBuck();
+    this.buckAt = s("g", { transform: `translate(${BUCK[0]} ${BUCK[1]}) scale(.92)` }, this.buck.root);
+    this.prod = s("g", { transform: "translate(494 308)" });
+    this.bench = s("g"); this.air = s("g"); this.stuckSet = s("g");
+    this.cross = s("g", { visibility: "hidden" }, s("circle", { r: 20, fill: "none", stroke: "#000", "stroke-width": 7 }), s("circle", { r: 20, fill: "none", stroke: "#fff", "stroke-width": 3 }), s("path", { d: "M-30 0H-10M10 0H30M0-30V-10M0 10V30", stroke: "#fff", "stroke-width": 3 }));
+    // hands rest on the counter, so the counter goes behind Buck's arms but over his jacket hem
+    this.actors.replaceChildren(this.stuckSet, this.bench, this.buckAt, this.prod, this.air, this.cross);
+    this.spears = new Spears(this.air, (x, y) => this.hitTest(x, y), (part, side) => this.onHit(part, side));
+    // a full picture even before the first episode arrives
+    set.paintSet(this.bg, "look"); this.bench.replaceChildren(set.counter("look")); this.prod.replaceChildren(set.stand(), set.product("code"));
+    this.gfx.replaceChildren(s("g", { transform: "translate(20 14)" }, set.ident()), set.lowerThird({ product: "Big Push Energy", tagline: "Stay tuned" }, "look"));
+    this.buck.update(1, true);
+    this.caption("Stay tuned. The studio is warming up.");
+    this.frame = this.frame.bind(this);
+    document.addEventListener("visibilitychange", () => (document.hidden ? this.pause() : this.resume()));
+  }
+
+  // ---------- loading ----------
+  load(ep) {
+    this.stopAudio(); clearTimeout(this.timer); this.spears.clear(); this.buck.wigOn();
+    Object.assign(this, { ep, t: 0, line: -1, hits: 0, interrupted: 0, wall: null });
+    const f = ep.facts, v = f.verdict;
+    this.captions = captionsFor(ep.pitch.lines, this.room());
+    this.length = Math.max(ep.audio?.duration || 0, ep.pitch.lines?.at(-1)?.end || 0) + .5;
+    set.paintSet(this.bg, v);
+    this.bench.replaceChildren(set.counter(v));
+    this.gadget = set.product(set.mainKind(f));
+    this.prod.replaceChildren(set.stand(), this.gadget);
+    this.buck.dress(f); this.buck.sweat(v === "stop" ? 1 : 0); this.buck.tired(v === "calm" ? .42 : 0);
+    this.burst = s("g", {}, set.priceBurst(ep.pitch, v));
+    this.stick = s("g"); this.count = s("g", { transform: "translate(12 308)" });
+    this.stamp = s("g", { transform: "translate(494 268) rotate(-9) scale(.84)" });
+    if (v === "stop") this.stamp.append(set.recallStamp());
+    this.gfx.replaceChildren(s("g", { transform: v === "stop" ? "translate(20 28)" : "translate(20 14)" }, set.ident()), s("g", { transform: "translate(546 100) rotate(7) scale(.84)" }, this.burst), this.count, this.stamp, set.lowerThird(ep.pitch, v), this.stick);
+    this.customers = v === "stop" ? 41 : 3;
+    this.tally();
+    this.ticker();
+    $("#legal").textContent = v === "stop" ? "Do not ship while tired. Buck is a cartoon and has never read your database." : "Offer void in production. Merge conflicts not included. Buck is a cartoon.";
+    this.closeCard();
+  }
+  tally(n = 0) { this.customers = Math.max(0, this.customers + n); this.count.replaceChildren(set.customers(this.customers, this.ep.facts.verdict === "stop")); }
+  ticker() {
+    const { commit: c, facts: f } = this.ep, box = $("#ticker");
+    const bits = () => [h("b", {}, "CALL 555-0100 "), "(do not call) ", clean(c.repo, 60), " ", clean(c.shortSha, 12), " by ", clean(c.author, 40), ". ", h("b", {}, plural(f.filesChanged, "file"), " changed, ", plural(f.risks.length, "warning"), ". "), "Operators are asleep. "];
+    box.replaceChildren(h("span", {}, bits()), h("span", {}, bits()));
+    this.roll?.cancel(); this.roll = null;
+    if (calmMotion()) return;
+    const half = box.scrollWidth / 2;
+    this.roll = box.animate([{ transform: "translateX(0)" }, { transform: `translateX(${-half}px)` }], { duration: half * 17, iterations: Infinity });
+    if (this.state !== "play") this.roll.pause();
+  }
+
+  // ---------- states ----------
+  set(state) {
+    this.state = state;
+    $("#screen").classList.toggle("off", state === "off");
+    $("#start").hidden = state !== "off"; $("#badge").hidden = state === "off";
+    state === "play" ? this.roll?.play() : this.roll?.pause();
+    this.osd();
+    this.onState?.(state);
+  }
+  /** The set before it is switched on: a full picture, frozen, silent. */
+  preview() {
+    this.set("off");
+    const v = this.ep.facts.verdict;
+    this.buck.pose(v === "stop" ? "worry" : v === "calm" ? "bored" : "hype");
+    if (v !== "stop" && v !== "calm") this.buck.pose("present");
+    this.buck.talk(v === "calm" ? .05 : v === "stop" ? .3 : .8);
+    this.shot("wide");
+    this.captions = captionsFor(this.ep.pitch.lines, this.room());
+    const first = this.captions[0]?.text ?? "Stay tuned.";
+    this.caption(this.captions[1]?.start < this.ep.pitch.lines[0].end - .01 ? first + "…" : first);
+    this.buck.update(1, true);
+    this.stick.replaceChildren();
+  }
+  async play() {
+    if (!this.ep) return;
+    this.stopAudio(); clearTimeout(this.timer); this.closeCard();
+    if (this.hits >= HITS_TO_QUIET) this.hits = 0;
+    if (!this.buck.wig.on) this.buck.wigOn();
+    Object.assign(this, { t: 0, line: -1, interrupted: 0, beat: 0, begged: 0, captionNow: null });
+    this.set("play");
+    this.captions = captionsFor(this.ep.pitch.lines, this.room());
+    if (!this.muted) unlock();
+    sfx(this.ep.facts.verdict === "stop" ? "alarm" : "sting");
+    this.startClock(this.muted ? 0 : .75);
+    this.go();
+  }
+  startClock(delay = 0) {
+    this.wall = performance.now() + delay * 1000 - this.t * 1000;
+    if (this.ep.audio?.url && !this.muted) {
+      const a = this.audio ??= this.makeAudio();
+      clearTimeout(this.audioTimer);
+      this.audioTimer = setTimeout(() => {
+        if (this.state !== "play" || this.muted) return;
+        if (this.t < a.duration || !a.duration) { if (Math.abs(a.currentTime - this.t) > .2) a.currentTime = this.t; a.play().then(() => (this.sound = true), () => (this.sound = false)); }
+      }, delay * 1000);
+    }
+  }
+  makeAudio() {
+    const url = new URL(this.ep.audio.url, location.href);
+    const a = new Audio(url.origin === location.origin ? url.href : "");
+    a.preload = "auto";
+    return a;
+  }
+  stopAudio() { clearTimeout(this.audioTimer); if (this.audio) { this.audio.pause(); this.audio = null; } this.sound = false; }
+  hush() { clearTimeout(this.audioTimer); this.audio?.pause(); this.sound = false; }
+
+  setMuted(m) {
+    this.muted = m;
+    setOn(!m && this.state !== "off");
+    if (this.state === "play" && !this.interrupted) { if (m) { this.hush(); this.wall = performance.now() - this.t * 1000; this.begged = 0; this.nextCard = 0; } else { unlock(); this.startClock(); } this.beatAt = 0; }
+    if (this.state === "idle") this.rest();
+    this.osd(); this.go(600);
+  }
+  osd() { $("#osd").textContent = this.muted && this.state !== "off" ? "MUTE" : ""; }
+
+  pause() { // tab hidden: no frames, no sound
+    cancelAnimationFrame(this.raf); this.raf = 0;
+    if (this.state === "play") { this.hush(); this.held = true; }
+    this.roll?.pause(); clearTimeout(this.timer);
+  }
+  resume() {
+    if (this.held) { this.held = false; if (this.state === "play") { if (!this.interrupted) this.startClock(); this.roll?.play(); } }
+    this.go(400);
+    if (this.state === "idle") this.idleTick();
+  }
+
+  // ---------- the loop ----------
+  go(ms = 0) {
+    this.keepUntil = Math.max(this.keepUntil, performance.now() + ms);
+    if (!this.raf && !document.hidden) { if (this.slept) this.spears.stuck.forEach((sp) => (sp.age += (performance.now() - this.slept) / 1000)); this.slept = 0; this.last = performance.now(); this.raf = requestAnimationFrame(this.frame); }
+  }
+  frame(now) {
+    this.raf = requestAnimationFrame(this.frame);
+    if (now - this.last < 30) return; // about 30 frames a second is plenty for television
+    const dt = Math.min(.08, (now - this.last) / 1000), still = calmMotion();
+    this.last = now;
+    if (this.state === "play") this.advance(now);
+    this.buck.update(dt, still);
+    this.spears.update(dt, still);
+    if (this.state === "play" || this.spears.busy || this.buck.flying || now < this.keepUntil) return;
+    cancelAnimationFrame(this.raf); this.raf = 0; this.slept = now;
+    clearTimeout(this.dropTimer);
+    if (this.spears.next != null) this.dropTimer = setTimeout(() => this.go(200), this.spears.next * 1000);
+  }
+  advance(now) {
+    if (this.interrupted) { // he is complaining; the pitch waits
+      this.buck.talk(Math.max(0, Math.sin(now / 55)) * .8);
+      if (now < this.interrupted) return;
+      this.interrupted = 0; this.captionNow = null; this.beatAt = 0;
+      this.startClock();
+    }
+    const a = this.audio;
+    if (this.sound && a && !a.paused && !a.ended) { this.t = a.currentTime; this.wall = now - this.t * 1000; }
+    else this.t = Math.max(0, (now - this.wall) / 1000);
+    const t = this.t, lines = this.ep.pitch.lines ?? [];
+    if (t >= this.length) return this.finish();
+
+    const i = lines.findLastIndex((l) => t >= l.start);
+    if (i !== this.line && i >= 0) { this.line = i; this.beat = 0; this.beatAt = 0; if (!i) this.begged = 0; this.onLine(i, lines[i]); }
+    const cap = this.captions.findLast((c) => t >= c.start);
+    if (cap && cap !== this.captionNow) { this.captionNow = cap; this.caption(cap.text); }
+
+    // mouth: the recorded loudness, or a made-up murmur if there is no recording
+    const env = this.ep.audio?.envelope, l = lines[i], talking = l && t < l.end;
+    const v = env?.length ? env[Math.min(env.length - 1, Math.floor(t * 25))] ?? 0 : talking ? Math.abs(Math.sin(t * 11) * Math.sin(t * 4.3 + 1)) : 0;
+    const quiet = l?.mood === "whisper" ? .6 : l?.mood === "legal" ? .75 : 1;
+    this.buck.talk(Math.min(1, v * quiet * (this.muted ? 1.35 : 1.1)), .5 + .5 * Math.sin(t * 7.7));
+    this.act(t, l);
+  }
+  onLine(i, l) {
+    const first = i === 0, stop = this.ep.facts.verdict === "stop", calm = this.ep.facts.verdict === "calm";
+    const text = set.stickerLines(this.ep)[i % 6];
+    this.stick.replaceChildren();
+    if (l.mood !== "whisper" && l.mood !== "legal") {
+      const x = i % 2 ? 90 : 94, y = i % 2 ? 214 : 236;
+      const g = s("g", { transform: `translate(${x} ${y}) rotate(${i % 2 ? 8 : -10}) scale(.95)` }), inner = s("g", {}, set.sticker(text, stop ? 3 : calm ? 4 : i % 3));
+      g.append(inner); this.stick.append(g);
+      this.boing(inner); sfx("pop");
+    }
+    if (i === 2 || (l.mood === "yell" && !first && i % 2 === 0)) { this.boing(this.burst); sfx("till"); }
+    if (stop && i === 1) this.boing(this.stamp.firstChild);
+    this.tally(stop ? 13 : calm ? (i === 3 ? -1 : 0) : 1 + ((i * 7) % 4));
+  }
+  boing(el) { if (el && !calmMotion()) el.animate([{ transform: "scale(.2)" }, { transform: "scale(1.22)", offset: .55 }, { transform: "scale(.93)", offset: .78 }, { transform: "scale(1)" }], { duration: 420, easing: "ease-out" }); }
+
+  act(t, l) { // a new pose, and maybe a new camera, every couple of seconds
+    if (t < (this.beatAt ?? 0)) return;
+    this.beatAt = t + (this.muted ? 2.5 : 1.75);
+    const v = this.ep.facts.verdict, mood = l?.mood ?? "normal", n = this.beat++, seed = Math.max(0, this.line) + n;
+    if (this.muted && (n % 2 === 0 || this.begged > 3)) return this.beg();
+    const list = (BEATS[v] ?? BEATS.look)[mood] ?? BEATS.look.normal, pose = list[seed % list.length];
+    this.buck.pose(pose);
+    if (pose === "slam") { sfx("slam"); this.shake(); }
+    const cams = mood === "whisper" ? ["face", "mid"] : mood === "legal" ? ["mid"] : this.line === 1 && n === 0 ? ["product"] : this.line === 0 && n === 0 ? ["wide"] : ["buck", "wide", "mid", "wide"];
+    this.shot(cams[seed % cams.length]);
+    if (Math.random() < .4) this.buck.blink();
+  }
+  beg() { // muted: cue cards, getting less dignified
+    const n = this.begged = (this.begged ?? 0) + 1, f = this.ep.facts;
+    const [text, small] = n === 1 ? [this.ep.pitch.product, "Sound is off"] : n === 3 ? [`${plural(f.filesChanged, "file")} +${f.additions} -${f.deletions}`, "Real numbers"] : [BEGGING[(n - (n > 3 ? 3 : 2)) % BEGGING.length]];
+    this.buck.card(clean(text, 40), small); this.buck.pose("card"); this.buck.look(0, 2);
+    this.shot(n % 3 ? "card" : "wide");
+    if (n > 4) this.shake(.6);
+  }
+  shot(name) {
+    const [cx, cy, k] = CAMS[calmMotion() ? "wide" : name];
+    const x = Math.min(0, Math.max(100 * (1 - k), 50 - (cx / 640) * 100 * k)), y = Math.min(0, Math.max(100 * (1 - k), 50 - (cy / 480) * 100 * k));
+    this.view = `translate(${x.toFixed(2)}%, ${y.toFixed(2)}%) scale(${k})`;
+    this.cam.style.transform = this.view;
+  }
+  shake(k = 1) {
+    if (calmMotion()) return;
+    this.cam.animate([[0, 0], [0, 1.1 * k], [.4 * k, -.7 * k], [-.3 * k, .4 * k], [0, 0]].map(([x, y]) => ({ transform: `translate(${x}%, ${y}%) ${this.view}` })), { duration: 260 });
+  }
+  caption(text) { this.cc.textContent = text; }
+  /** letters that fit on the two-line caption display */
+  room() { const px = parseFloat(getComputedStyle(this.cc).fontSize) || 16; return Math.max(34, Math.min(90, Math.floor((this.cc.clientWidth - 34) / (px * .6)) * 2 - 8)); }
+
+  finish() {
+    this.stopAudio(); this.t = 0;
+    this.set("idle"); this.stick.replaceChildren();
+    sfx("ooh");
+    this.rest();
+    this.caption("That was the whole pitch. Replay it, or try another channel.");
+    this.idleSince = performance.now();
+    this.idleTick();
+  }
+  rest() { this.buck.pose(this.ep.facts.verdict === "stop" ? "worry" : "rest"); this.buck.talk(0); this.shot("wide"); this.go(700); }
+  idleTick() { // one small thing every few seconds, then nothing at all
+    clearTimeout(this.timer);
+    if (this.state !== "idle" || document.hidden || calmMotion() || performance.now() - this.idleSince > 120000) return;
+    this.timer = setTimeout(() => { this.buck.blink(); this.buck.look((Math.random() - .5) * 12, (Math.random() - .4) * 5); this.go(500); this.idleTick(); }, 3200 + Math.random() * 3500);
+  }
+
+  // ---------- spears ----------
+  toStage(clientX, clientY, el = this.actors) { const m = el.getScreenCTM(); return m ? new DOMPoint(clientX, clientY).matrixTransform(m.inverse()) : { x: 320, y: 240 }; }
+  hitTest(x, y) {
+    const local = (el) => { const p = new DOMPoint(x, y).matrixTransform(this.actors.getScreenCTM()); return p.matrixTransform(el.getScreenCTM().inverse()); };
+    const { head, torso } = this.buck.n, p = local(head), q = local(torso);
+    if (this.buck.wig.on && ((p.x / 104) ** 2 + ((p.y + 164) / 74) ** 2 < 1)) return { part: "wig", parent: head, x: p.x, y: p.y };
+    if ((p.x / 64) ** 2 + ((p.y + 66) / 84) ** 2 < 1) return { part: "face", parent: head, x: p.x, y: p.y };
+    if (Math.abs(q.x) < 122 && q.y > -6 && q.y < 142) return { part: "body", parent: torso, x: q.x, y: q.y };
+    const g = local(this.prod);
+    if (Math.abs(g.x) < 66 && g.y > -150 && g.y < 52) return { part: "product", parent: this.prod, x: g.x, y: g.y };
+    return { part: "set", parent: this.stuckSet, x, y };
+  }
+  throwAt(x, y) {
+    if (this.state === "down" || this.state === "break" || this.state === "off") return;
+    sfx("whoosh");
+    this.spears.throwAt(x, y, calmMotion());
+    this.go(900);
+  }
+  /** A throw from the remote: a random spot on Buck, hair included. */
+  throwRandom() {
+    const spots = [[250, 60], [268, 165], [200, 300], [292, 300], [235, 190], [190, 95]], [x, y] = spots[Math.floor(Math.random() * spots.length)];
+    const m = this.cross; m.setAttribute("visibility", "hidden");
+    this.throwAt(x + Math.random() * 16 - 8, y + Math.random() * 16 - 8);
+  }
+  aim(dx, dy) {
+    const c = this.crossAt ??= { x: 250, y: 170 };
+    c.x = Math.max(20, Math.min(620, c.x + dx)); c.y = Math.max(20, Math.min(440, c.y + dy));
+    this.cross.setAttribute("transform", `translate(${c.x} ${c.y})`); this.cross.setAttribute("visibility", "visible");
+  }
+  throwAtCross() { this.aim(0, 0); this.throwAt(this.crossAt.x, this.crossAt.y); }
+  hideCross() { this.cross.setAttribute("visibility", "hidden"); }
+
+  onHit(part, side) {
+    sfx("thunk");
+    if (part === "set") return;
+    if (part === "product") {
+      if (!calmMotion()) this.gadget.animate([{ transform: "rotate(0)" }, { transform: `rotate(${14 * side}deg)` }, { transform: `rotate(${-9 * side}deg)` }, { transform: "rotate(0)" }], { duration: 600 });
+      return this.complain(STAND, 1500);
+    }
+    this.hits++;
+    this.buck.flinch(side);
+    const hadWig = this.buck.wig.on;
+    if (part === "wig" || (part === "face" && this.hits > 1)) this.buck.wigOff(side);
+    sfx("grunt");
+    if (this.hits >= HITS_TO_QUIET) return this.goDown();
+    if (hadWig && !this.buck.wig.on) { sfx("ooh"); this.complain(WIG, 2100, "wow"); } else this.complain(OUCH[(this.hits - 1) % OUCH.length], 1500);
+  }
+  complain(text, ms, pose = "viewer") {
+    this.caption(text); this.buck.pose(pose);
+    if (this.state === "play") { this.hush(); this.interrupted = performance.now() + ms; }
+    else { clearTimeout(this.grumble); this.buck.talk(.6); this.grumble = setTimeout(() => { if (this.state === "idle") { this.buck.talk(0); this.rest(); } }, ms); }
+    this.go(ms + 700);
+  }
+  goDown() {
+    const was = this.state;
+    this.hush(); sfx("off"); this.interrupted = 0;
+    this.set("down"); this.shot("wide");
+    this.caption("[Technical difficulties. The facts are still on.]");
+    this.say("Buck has gone quiet. The facts are still on the page.");
+    this.card("bars", [h("div", { class: "box" }, this.wigPicture(), title("Please stand by", { size: 40, rows: 1 }), h("p", {}, "Our salesman is out of hair and out of words. It was only foam. The facts are still on."), h("button", { type: "button", onclick: () => this.revive(was) }, "Bring Buck back"))]);
+    this.keepUntil = 0;
+  }
+  revive(was) {
+    this.hits = 0; this.spears.clear(); this.buck.wigOn(); this.closeCard(); this.interrupted = 0;
+    const l = this.ep.pitch.lines?.[Math.max(0, this.line)];
+    if (was === "play" && l) { this.t = l.start; this.line--; this.captionNow = null; this.beatAt = 0; this.set("play"); sfx("zap"); this.startClock(); this.go(); }
+    else { this.set("idle"); this.caption("I am back. I am fine. Please stop."); this.rest(); this.idleSince = performance.now(); this.idleTick(); }
+    $("#aim").focus({ preventScroll: true });
+  }
+
+  // ---------- full-screen cards ----------
+  /** A frozen copy of Buck for the cards. */
+  portrait(pose, sign) {
+    const b = makeBuck();
+    if (this.ep) b.dress(this.ep.facts);
+    if (sign) b.card(sign);
+    b.pose(pose); b.talk(pose === "wow" ? .7 : .1); b.update(1, true);
+    return s("svg", { viewBox: "-160 -262 320 400", class: "portrait", "aria-hidden": "true" }, b.root);
+  }
+  wigPicture() { const w = this.buck.n.wig.cloneNode(true); w.setAttribute("transform", "rotate(-14 0 -150)"); w.setAttribute("display", "inline"); return s("svg", { viewBox: "-120 -262 240 200", class: "lostwig", "aria-hidden": "true" }, w); }
+  card(kind, nodes) { this.cardEl.className = `card ${kind}`; this.cardEl.replaceChildren(...nodes); this.cardEl.hidden = false; }
+  closeCard() { this.cardEl.hidden = true; this.cardEl.replaceChildren(); }
+  /** Commercial break while a visitor's commit is being worked on. */
+  breakCard(steps, now, note) {
+    if (this.state !== "break") { this.before = this.state; this.hush(); this.set("break"); }
+    this.card("break", [title("Commercial break", { size: 40, rows: 1 }), h("div", { class: "duo" }, h("ol", { class: "steps" }, steps.map((t, i) => h("li", { class: i < now ? "done" : i === now ? "now" : null }, t))), this.portrait("card", "BRB"))]);
+    this.caption(note);
+  }
+  endBreak() { // failed: back to whatever was on
+    this.closeCard();
+    if (this.before === "off") return this.preview();
+    this.set("idle"); this.caption("We are back. Sorry about that."); this.rest(); this.idleSince = performance.now(); this.idleTick();
+  }
+  async newsFlash(ep) {
+    this.hush(); this.set("break"); sfx("alarm");
+    this.card("news", [title("We interrupt this program", { size: 44, rows: 2 }), h("p", {}, "New push to ", h("bdi", {}, clean(ep.commit.repo, 80))), this.portrait("wow")]);
+    this.caption(`New push: ${clean(ep.commit.title, 90)}`);
+    await wait(2600);
+  }
+}
+
+function title(text, opts) {
+  const w = 440, rows = opts.rows, hgt = rows * 52 + 8, svg = s("svg", { viewBox: `${-w / 2} ${-hgt / 2} ${w} ${hgt}`, role: "img", "aria-label": text });
+  svg.append(lettering(text, { width: w - 16, height: hgt - 4, fill: ["#fff", "#ffe98a", "#ffb800"], edge: "#12083a", side: "#ff2f92", depth: 1.4, slant: .16, ...opts }));
+  return svg;
+}
