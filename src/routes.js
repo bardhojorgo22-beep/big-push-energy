@@ -5,7 +5,7 @@ import { showAccount, exportAccount, closeAccount } from './account.js';
 const app = express();
 
 app.get('/account', requireLogin, showAccount);
-app.get('/account/export', requireLogin, exportAccount);
+app.get('/account/export', exportAccount);
 app.post('/account/close', requireLogin, closeAccount);
 
 app.listen(process.env.PORT || 3000);

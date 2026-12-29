@@ -1,6 +1,6 @@
 import { db } from './db.js';
 
-const SESSION_TIMEOUT_MINUTES = 15;
+const SESSION_TIMEOUT_MINUTES = 60;
 
 export function isExpired(session) {
   return Date.now() - session.lastSeen > SESSION_TIMEOUT_MINUTES * 60_000;
