@@ -23,3 +23,9 @@ test("a date is said as a date, not as a range", () => {
   assert.equal(spoken("api-version 2024-06-01"), "api version June 1, 2024");
   assert.equal(spoken("lines 10-20, part 2026-13-45, 2026-12-30-7"), "lines 10-20, part 2026-13-45, 2026-12-30-7");
 });
+
+test("the acting voice is told what to shout, but never his own name", () => {
+  assert.equal(spoken("It lasts SIXTY minutes, and the API is OLD!", true), "It lasts SIXTY minutes, and the API is OLD!");
+  assert.equal(spoken("It lasts SIXTY minutes, and the API is OLD!"), "It lasts sixty minutes, and the API is old!");
+  assert.equal(spoken("BUCK sells it for TEN BUCKS!", true), "Buck sells it for TEN Bucks!");
+});

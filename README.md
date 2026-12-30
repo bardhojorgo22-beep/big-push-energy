@@ -87,7 +87,8 @@ and sets a spending limit before it installs anything. The full checklist is in 
 
 Buck, the set, the lettering and the sound effects are original, drawn and synthesised in code. Built by Joani with Claude Code.
 Model: [Qwen3.5-4B](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) (Apache-2.0). Voice: [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) by Kyutai (code MIT, [model](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning) CC BY 4.0).
-Buck sounds like a built-in voice made from a public-domain [LibriVox](https://librivox.org) reading by Bill Boerst, chosen by [Voice-Zero](https://github.com/OwenTyme/voice-zero). The reader has nothing to do with this project and never said any of this.
+Buck sounds like a built-in voice made from a public-domain [LibriVox](https://librivox.org) reading by Stuart Bell, chosen by [Voice-Zero](https://github.com/OwenTyme/voice-zero). The reader has nothing to do with this project and never said any of this.
+[Praat](https://github.com/YannickJadoul/Parselmouth) (Parselmouth, GPL-3.0-or-later) bends the melody, so he yells, leans on words and whispers.
 Understudy: [Kokoro-82M](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) (Apache-2.0).
 Runtime: [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT), [kokoro-js](https://www.npmjs.com/package/kokoro-js) (Apache-2.0), which installs [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (GPL-3.0-or-later) for pronunciation.
 A few test fixtures are small public commits from other projects, under their own licenses (`test/fixtures/manifest.json`).

@@ -186,7 +186,7 @@ export class Show {
     const ms = this.intro.audio.duration * 1000;
     this.interrupted = performance.now() + ms; this.captionNow = null;
     this.introAudio.currentTime = 0; this.introAudio.play().catch(() => {}); sfx("horn");
-    this.caption("YOOOOOO! It's BUCK PUSHWELL! And I'm ALREADY yelling!");
+    this.caption("YOOOOOO! This is BUCK PUSHWELL! And I'm ALREADY yelling!");
     this.buck.pose("wow"); this.shot("wide"); this.yell("Yoooooo!", "", 1000); this.confetti();
     this.after = [setTimeout(() => { if (this.state === "play") { this.yell("Buck", "Pushwell!", 1900); this.buck.pose("slam"); this.shake(1.6); sfx("slam"); this.confetti(); } }, 1000)];
   }

@@ -3,15 +3,15 @@
 import fs from "node:fs/promises"; import { existsSync } from "node:fs"; import { spawn } from "node:child_process"; import { fileURLToPath } from "node:url";
 
 export const RATE = 24000;
-const VOICE = process.env.BPE_VOICE || "bill_boerst", UNDERSTUDY = "am_fenrir";
+const VOICE = process.env.BPE_VOICE || "stuart_bell", UNDERSTUDY = "am_fenrir";
 const here = (p) => fileURLToPath(new URL(p, import.meta.url)), PYTHON = process.env.BPE_PYTHON || here("../models/voice/bin/python");
-// The natural voice needs little: slightly faster at the same pitch, a touch of studio.
+// How loud each mood ends up. The acting itself (melody, tempo, stressed words) happens in say.py.
 const NATURAL = {
-  yell: { speed: 1.08, drive: 1.5, gain: 1, room: 0.06, gap: 0.14 },
-  normal: { speed: 1.08, drive: 1.2, gain: 0.9, room: 0.03, gap: 0.14 },
-  whisper: { speed: 1, drive: 0.9, gain: 0.66, room: 0, gap: 0.2 },
-  yo: { speed: 0.55, drive: 1.7, gain: 1, room: 0.12, gap: 0.05 },
-  legal: { speed: 1.4, drive: 1.1, gain: 0.7, room: 0, gap: 0.15 },
+  yell: { drive: 3.1, gain: 1, room: 0.05, gap: 0.09 },
+  normal: { drive: 2.5, gain: 0.82, room: 0.03, gap: 0.12 },
+  whisper: { drive: 1.9, gain: 0.72, room: 0, gap: 0.22 },
+  yo: { drive: 3.4, gain: 1, room: 0.1, gap: 0.05 },
+  legal: { drive: 2.2, gain: 0.66, room: 0, gap: 0.15 },
 };
 // speed is given to the voice model; pitch > 1 raises the voice afterwards (which also speeds it up)
 const MOODS = {
@@ -25,8 +25,10 @@ const MOODS = {
 const MONTHS = "January February March April May June July August September October November December".split(" ");
 
 /** How a line is said aloud: code names become words, symbols go away. The caption keeps the original. */
-export function spoken(text) {
+export function spoken(text, shout = false) {
+  const lower = (w) => (shout ? w : w.toLowerCase()); // the acting voice needs to know what he shouts
   return text
+    .replace(/\b(BUCK|DUCK|TRUCK)(S?)\b/g, (w) => w[0] + w.slice(1).toLowerCase()) // shouted, a speech recogniser heard his name as a swear word
     .replace(/https?:\/\/\S+/g, "the link")
     // left alone, a date is read as a range ("20 26 to 12 to 30") and C# as C
     .replace(/\b((?:19|20)\d\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?![\w-])/g, (_, y, m, d) => `${MONTHS[m - 1]} ${+d}, ${y}`)
@@ -41,8 +43,8 @@ export function spoken(text) {
     .replace(/\$[\d,]+\.\d\d?\b(?!\.\d)|(\d)\.(\d)/g, (all, a, b) => (a ? `${a} point ${b}` : all))
     .replace(/(\w)\/(\w)/g, "$1 $2")
     // the voice spells out words in capitals: only real abbreviations may stay
-    .replace(/\b[A-Z]{4,}\b/g, (w) => (/^(HTTP|HTML|JSON|YAML|HTTPS|CORS)$/.test(w) ? w : w.toLowerCase()))
-    .replace(/\b(?!(?:API|SQL|CSS|TLS|SSL|URL|CPU|GPU|RAM|CLI|SDK|AWS|JWT|DNS|TCP|UDP|XML|CSV|PDF|CI|ID|UI|DB|IP|TV|A M|PM|AM|OK|I|A)\b)[A-Z]{2,3}\b/g, (w) => w.toLowerCase())
+    .replace(/\b[A-Z]{4,}\b/g, (w) => (/^(HTTP|HTML|JSON|YAML|HTTPS|CORS)$/.test(w) ? w : lower(w)))
+    .replace(/\b(?!(?:API|SQL|CSS|TLS|SSL|URL|CPU|GPU|RAM|CLI|SDK|AWS|JWT|DNS|TCP|UDP|XML|CSV|PDF|CI|ID|UI|DB|IP|TV|A M|PM|AM|OK|I|A)\b)[A-Z]{2,3}\b/g, lower)
     .replace(/\s+/g, " ").trim();
 }
 
@@ -56,7 +58,7 @@ export async function loadVoice() {
 }
 
 /** One program run per show: every line in, every recording out. */
-function sayAll(lines, timeoutMs = 90_000) {
+function sayAll(lines, timeoutMs = 170_000) {
   return new Promise((yes, no) => {
     const p = spawn(PYTHON, ["-I", here("./say.py")], { env: { PATH: process.env.PATH, HOME: process.env.HOME, HF_HOME: here("../models/hf"), HF_HUB_OFFLINE: "1", VOICE_THREADS: process.env.VOICE_THREADS ?? "4" }, timeout: timeoutMs, killSignal: "SIGKILL" }), out = []; let err = "";
     p.stdout.on("data", (d) => out.push(d)); p.stderr.on("data", (d) => (err = (err + d).slice(-400))); p.on("error", no); p.stdin.on("error", () => {});
@@ -65,15 +67,16 @@ function sayAll(lines, timeoutMs = 90_000) {
       for (let i = 0; i + 4 <= b.length; ) { const n = b.readUInt32LE(i) * 4; if (i + 4 + n > b.length) break; clips.push(new Float32Array(new Uint8Array(b.subarray(i + 4, i + 4 + n)).buffer)); i += 4 + n; }
       code === 0 && clips.length === lines.length && clips.every((c) => c.length > 2000) ? yes(clips) : no(new Error(`the voice stopped (${code}): ${err.trim().split("\n").at(-1)}`));
     });
-    p.stdin.end(JSON.stringify({ voice: VOICE, lines }));
+    p.stdin.end(JSON.stringify({ voice: VOICE, keep: KEEP, lines }));
   });
 }
+const KEEP = "HTTP HTML JSON YAML HTTPS CORS API SQL CSS TLS SSL URL CPU GPU RAM CLI SDK AWS JWT DNS TCP UDP XML CSV PDF CI ID UI DB IP TV PM AM OK JS TS PY RB GO RS SH MD YML".split(" ");
 const words = (l) => l.say ?? spoken(l.text);
 /** The recordings for a show, in the natural voice if it is installed and works, otherwise in the understudy's. */
 async function record(lines) {
   if (existsSync(PYTHON)) try {
-    const raw = await sayAll(lines.map((l) => ({ text: words(l), speed: (NATURAL[l.mood] ?? NATURAL.normal).speed })));
-    return raw.map((x, i) => { const m = NATURAL[lines[i].mood] ?? NATURAL.normal; return { clip: studio(trim(x), m, 2), gap: m.gap }; });
+    const raw = await sayAll(lines.map((l) => ({ text: l.say ?? spoken(l.text, true), mood: l.mood })));
+    return raw.map((x, i) => { const m = NATURAL[lines[i].mood] ?? NATURAL.normal; return { clip: stage(trim(x), m), gap: m.gap }; });
   } catch (e) { console.error("natural voice:", e.message); }
   const tts = await loadVoice(), out = [];
   for (const l of lines) { const m = MOODS[l.mood] ?? MOODS.normal, raw = await tts.generate(words(l), { voice: UNDERSTUDY, speed: m.speed }); out.push({ clip: studio(resample(trim(raw.audio), m.pitch), m), gap: m.gap }); }
@@ -84,7 +87,7 @@ function trim(x) {
   const lim = 0.012; let a = 0, b = x.length - 1;
   while (a < b && Math.abs(x[a]) < lim) a++;
   while (b > a && Math.abs(x[b]) < lim) b--;
-  return x.subarray(Math.max(0, a - 480), Math.min(x.length, b + 1400));
+  return x.subarray(Math.max(0, a - 1200), Math.min(x.length, b + 1400));
 }
 
 function resample(x, ratio) {
@@ -107,15 +110,23 @@ function biquad(x, type, freq, q, db = 0) { // RBJ cookbook filters
 }
 
 /** The late-night TV sound: less boom, more bite, squashed flat, a cheap studio's echo. */
-function studio(x, m, bite = 5) {
-  let y = biquad(x, "high", bite < 5 ? 80 : 130, 0.7);
-  y = biquad(y, "peak", 2800, 0.9, bite);
+function studio(x, m) {
+  let y = biquad(x, "high", 130, 0.7);
+  y = biquad(y, "peak", 2800, 0.9, 5);
   let env = 0;
   for (let i = 0; i < y.length; i++) {
     const a = Math.abs(y[i]); env += (a - env) * (a > env ? 0.02 : 0.0006);
     y[i] = Math.tanh(y[i] / Math.max(0.12, env * 1.6) * 0.34 * m.drive) * m.gain * 0.8;
   }
   const out = new Float32Array(y.length + (m.room ? 3600 : 0)); out.set(y);
+  if (m.room) for (const [d, g] of [[620, 1], [1130, 0.7], [1870, 0.5], [2910, 0.3]]) for (let i = 0; i < y.length; i++) out[i + d] += y[i] * g * m.room;
+  return out;
+}
+
+/** The acting voice only gets a soft ceiling and a little room: squashing it flat would undo the acting. */
+function stage(x, m) {
+  const y = biquad(x, "high", 85, 0.7), out = new Float32Array(y.length + (m.room ? 3600 : 0));
+  for (let i = 0; i < y.length; i++) out[i] = y[i] = Math.tanh(y[i] * m.drive) * m.gain;
   if (m.room) for (const [d, g] of [[620, 1], [1130, 0.7], [1870, 0.5], [2910, 0.3]]) for (let i = 0; i < y.length; i++) out[i + d] += y[i] * g * m.room;
   return out;
 }

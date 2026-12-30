@@ -264,3 +264,18 @@ Three samples said things that weren't true ("The old code checked three fields 
 On an iPhone he could have been silent on a visitor's own commit: Safari wants sound to start in a tap, and the pitch arrives a minute later. One audio element, woken by the tap, now says every pitch. If the browser still refuses, the TV says TAP FOR SOUND and the captions carry on. Tried in Safari's engine, not on a real iPhone.
 
 We also found a neighbour: "But Wait", another entry, is a home-shopping channel for tasks you are avoiding. Buck sells commits, with the risks attached.
+
+### 30 December, afternoon: "very monotonous, give him some soul"
+
+Fair again. Measured afterwards, Bill was one of the flattest voices on the list. Changing the reader was not enough, so Buck now acts: he records each phrase twice and keeps the livelier take, then Praat widens the melody, holds the words in CAPITALS, climbs from phrase to phrase, whispers with air instead of voice and rushes the small print. How far his pitch moves, in semitones (standard deviation), same Login script:
+
+```
+before  login.wav  melody sd 2.8 st
+after   login.wav  melody sd 7.0 st
+```
+
+These numbers say he moves more, not that he is funny. Only ears can say that.
+
+A speech recogniser listened to every recording again. It heard the shouted "It's BUCK PUSHWELL!" as a swear word, and "BUCK PUSHWELL here!" too. The opening is now "This is BUCK PUSHWELL!", heard correctly by two recognisers, twice each, and he never shouts the word Buck.
+
+The phone page was poor as well: a small TV, the verdict a long scroll away, the paste box at the very bottom. TV, captions, verdict and remote now fit on one screen, with the paste box right below.

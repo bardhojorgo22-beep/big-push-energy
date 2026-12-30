@@ -8,7 +8,7 @@ async function record(body) {
   const js = `import { speak } from ${JSON.stringify(voice)}; const v = await speak(${JSON.stringify(lines)}, ${JSON.stringify(out)}); console.log(JSON.stringify(v));`;
   try { return await new Promise((ok) => execFile(process.execPath, ["--input-type=module", "-e", js], { cwd: fileURLToPath(new URL("..", import.meta.url)), env: { ...process.env, BPE_PYTHON: py, TRANSFORMERS_OFFLINE: "1", HF_HUB_OFFLINE: "1" } }, (e, stdout, stderr) => ok({ v: stdout ? JSON.parse(stdout.trim().split("\n").at(-1)) : null, stderr }))); } finally { await fs.rm(dir, { recursive: true, force: true }); }
 }
-const GOOD = `let s = ""; process.stdin.on("data", (d) => s += d).on("end", () => { const o = JSON.parse(s); if (o.lines.some((l) => !l.text || !l.speed)) process.exit(3); for (const l of o.lines) { const x = new Float32Array(24000).map((_, i) => Math.sin(i / 20) * .5), n = Buffer.alloc(4); n.writeUInt32LE(x.length); process.stdout.write(n); process.stdout.write(Buffer.from(x.buffer)); } });`;
+const GOOD = `let s = ""; process.stdin.on("data", (d) => s += d).on("end", () => { const o = JSON.parse(s); if (o.lines.some((l) => !l.text || !l.mood)) process.exit(3); for (const l of o.lines) { const x = new Float32Array(24000).map((_, i) => Math.sin(i / 20) * .5), n = Buffer.alloc(4); n.writeUInt32LE(x.length); process.stdout.write(n); process.stdout.write(Buffer.from(x.buffer)); } });`;
 test("every spoken line gets its recording, and a pause stays a pause", async () => {
   const { v } = await record(GOOD);
   assert.equal(v.lines.length, 3); assert.equal(+(v.lines[1].end - v.lines[1].start).toFixed(2), 2);
