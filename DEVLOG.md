@@ -236,3 +236,13 @@ limiter use gone         [look] medium: Takes off the rate limit rateLimit
 ```
 
 A `CORS_ALLOW_ALL=true` switch in a real commit is noticed too, and `it.skip` inside quoted text no longer counts as a skipped test. The 54 commits from busy projects give exactly the same warnings as before.
+
+### 30 December, 08:00: Buck believed the tests
+
+His show about our own commit 9cd561b was wrong, live:
+
+```
+Tokens last thirty days now instead of fifteen minutes!
+```
+
+That was a made-up example in a test. The brief picked lines full of quotes and numbers first, and tests are full of those. When real code changed, he now sees only that. The same seven commits, old brief and new brief: three claims taken from examples before, none after. He still slips sometimes ("adds three carrier codes"), which is why the fine print doesn't come from him.
