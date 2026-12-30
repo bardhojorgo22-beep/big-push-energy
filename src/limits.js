@@ -1,6 +1,7 @@
 // Keeps the public demo from being emptied by one person, or by everyone.
 import { createHash, randomBytes } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { save } from "./save.js";
 
 const HOUR = 3600e3, DAY = 24 * HOUR;
 
@@ -17,7 +18,7 @@ export class Limits {
     this.all = this.all.filter((t) => t > old);
     for (const [k, v] of this.visits) { const n = v.filter((t) => t > old); n.length ? this.visits.set(k, n) : this.visits.delete(k); }
   }
-  #save() { if (this.file) try { writeFileSync(this.file, JSON.stringify({ all: this.all, used: this.used })); } catch (e) { console.error("limits:", e.message); } }
+  #save() { if (this.file) try { save(this.file, { all: this.all, used: this.used }); } catch (e) { console.error("limits:", e.message); } }
   key(ip) { return createHash("sha256").update(this.salt).update(String(ip)).digest("base64url").slice(0, 16); }
   leftToday() { this.#clean(); return Math.max(0, Math.min(this.everyoneDay - this.all.length, this.total - this.used)); }
   /** null when allowed (and counted), otherwise a sentence for the visitor */

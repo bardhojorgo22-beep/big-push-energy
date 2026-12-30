@@ -1,6 +1,7 @@
 // Counts what this machine costs, so the demo stops itself before the credit runs out instead of after.
 // Prices: https://docs.fly.io/sprites (CPU time actually used, memory in use, hot disk), only while the Sprite is awake.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { save } from "./save.js";
 
 const CPU_HOUR = 0.0385, GIB_HOUR = 0.021875, DISK_HOUR = 0.000683, EVERY = 10_000;
 
@@ -22,7 +23,7 @@ export class Meter {
     const awake = Math.min(t - l.t, 2 * EVERY) / 3.6e6; // a longer gap means the Sprite was asleep, and sleep is free
     const cpu = (m.cpu >= l.cpu ? m.cpu - l.cpu : m.cpu) / 3600; // the counter starts again after a cold start
     this.total += cpu * CPU_HOUR + awake * ((m.gib + l.gib) / 2 * GIB_HOUR + this.diskGib * DISK_HOUR);
-    if (this.file) try { writeFileSync(this.file, JSON.stringify({ dollars: +this.total.toFixed(5) })); } catch (e) { console.error("meter:", e.message); }
+    if (this.file) try { save(this.file, { dollars: +this.total.toFixed(5) }); } catch (e) { console.error("meter:", e.message); }
   }
   spent() { this.tick(); return this.total; }
   start() { this.timer = setInterval(() => this.tick(), EVERY); this.timer.unref(); return this; }
