@@ -638,7 +638,8 @@ export function describeChanges(data) {
   const names = new Map(data.files.map((f) => [f, languageOf(f.path)])), langs = [...new Set([...names.values()].filter(Boolean))];
   if (langs.length < 3) return describe(data);
   // a translation update: which languages, not forty foreign words
-  const rest = data.files.filter((f) => !names.get(f)), of = `Updates the translations for ${langs.length} languages: ${join(langs)}`;
+  const rest = data.files.filter((f) => !names.get(f)), all = (x) => data.files.every((f) => !names.get(f) || f.status === x);
+  const of = `${all('removed') ? 'Removes the' : all('added') ? 'Adds' : 'Updates the'} translations for ${langs.length} languages: ${join(langs)}`;
   return rest.length ? [of, ...describe({ ...data, files: rest })].slice(0, 5) : [of];
 }
 

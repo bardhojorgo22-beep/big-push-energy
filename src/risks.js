@@ -70,7 +70,7 @@ const LINE_RULES = [
   { id: 'tls-off', level: 'medium', langs: ['sh', 'yaml'], re: /\bcurl\b[^|;&]{0,200}\s(?:-k|--insecure)\b|\bwget\b[^|;&]{0,200}--no-check-certificate/, title: () => 'A download ignores HTTPS certificate errors', why: 'The file can be swapped on the way.', check: 'Remove the flag, or check a checksum.' },
   { id: 'infra-public', level: 'medium', langs: ['tf', 'yaml', 'json', 'js', 'py'], re: /\b(?:block_?public_?(?:acls|policy)|ignore_?public_?acls|restrict_?public_?buckets)["']?\s*[:=]\s*["']?false/i, title: () => 'Storage is no longer blocked from being made public', why: 'One wrong setting on a file or bucket now shows it to everyone.', check: 'Keep the block on unless every file in there is meant for the public.' },
   { id: 'infra-public', level: 'medium', langs: ['json'], re: /^\s*["']Principal["']\s*:\s*(?:["']\*["']|\{\s*["']AWS["']\s*:\s*["']\*["'])/, title: () => 'An access policy now names everyone ("Principal": "*")', why: 'Anyone on the internet gets what this policy allows, unless a condition limits it.', check: 'Name the accounts that need it, or confirm the content is public.' },
-  { id: 'cors-open', level: 'medium', re: /\bcors_?allow_?all\w*["']?\s*[:=]\s*(?:\w+\()?["']?true/i, title: () => 'Any website may now call this from a browser', why: 'CORS is set to allow every origin.', check: 'Confirm this is a public endpoint; otherwise list the sites that need it.' },
+  { id: 'cors-open', level: 'medium', re: /\bcors_?allow_?all\w*["']?\s*[:=]\s*(?:\w+\()?["']?true/i, not: /CORS_ALLOW_ALL_ORIGINS\s*=\s*True/i, title: () => 'Any website may now call this from a browser', why: 'CORS is set to allow every origin.', check: 'Confirm this is a public endpoint; otherwise list the sites that need it.' },
   { id: 'infra-public', level: 'medium', langs: ['tf', 'yaml', 'json'], re: /\bacl\s*=\s*"public-read(?:-write)?"|publicly_accessible\s*=\s*true|PubliclyAccessible["']?\s*:\s*["']?true/, title: (m) => (/acl/.test(m[0]) ? 'A storage bucket is made public' : 'A database gets a public address'), why: 'It becomes reachable from the whole internet.', check: 'Confirm nothing private is in it, or keep it on the private network.' },
   { id: 'infra-delete-guard', level: 'medium', langs: ['tf'], re: /\b(deletion_protection|prevent_destroy)\s*=\s*false|\b(force_destroy|skip_final_snapshot)\s*=\s*true/, title: (m) => `Protection against deleting data is off (${m[1] || m[2]})`, why: 'One wrong apply can delete it for good.', check: 'Turn it back on once this change is applied.' },
   { id: 'container-root', level: 'medium', langs: ['yaml'], re: /^\s*-?\s*privileged:\s*true\b/, title: () => 'A container runs with full access to its host', why: 'Breaking into the container means owning the machine.', check: 'Grant the single capability it needs instead.' },
@@ -237,22 +237,25 @@ function plainStop(gone, came, added) {
 
 // ---------- rate limits taken off, and logins that last longer ----------
 const LIMITER = /^\s*(?:@|\w+\.(use|get|post|put|patch|delete|all)\().*?\b(\w*rate_?limit\w*|\w*limiter|slowDown|ThrottlerGuard)\b/i;
-const SPAN = { s: 1, m: 60, h: 3600, d: 86400, w: 604800, y: 31536000 };
-const lasts = (l) => { const m = /\b(?:expires_?in|max_?age|setExpirationTime)\b["']?\s*[:=(]\s*["'](\d+)\s*([smhdwy])[a-z]*["']/i.exec(l.code || ''); return m && { secs: m[1] * SPAN[m[2].toLowerCase()], say: `${m[1]}${m[2]}` }; };
+const SPAN = { ms: 0.001, s: 1, m: 60, h: 3600, d: 86400, w: 604800, y: 31536000 };
+const lasts = (l) => { const m = /\b(?:expires_?in|max_?age|setExpirationTime)\b["']?\s*[:=(]\s*["'](\d+)\s*(ms|[smhdwy])[a-z]*["']/i.exec(l.code || ''); return m && { secs: m[1] * SPAN[m[2].toLowerCase()], say: `${m[1]}${m[2]}` }; };
 function limitsLoosened(file, add, files) {
   if (file.status === 'removed') return;
   const added = files.flatMap((f) => f.hunks.flatMap((h) => h.lines.filter((l) => l.t === '+').map((l) => l.bare.toLowerCase()))).join('\n');
   for (const h of file.hunks) h.lines.forEach((l, i) => {
     if (l.t !== '-') return;
+    const m = LIMITER.exec(l.bare), rack = file.lang === 'ruby' && /^\s*throttle\s*\(?\s*["']/.test(l.code), name = rack ? 'throttle' : m?.[2], was = lasts(l);
+    if (!name && !was) return; // the walk below, done for every line of a big deletion, would eat the whole time budget
     let j = i; while (j < h.lines.length && h.lines[j].t === '-') j++;
     let b = i; while (b > 0 && h.lines[b - 1].t === '-') b--;
     const came = []; for (let k = j; k < h.lines.length && h.lines[k].t === '+'; k++) came.push(h.lines[k]);
-    const m = LIMITER.exec(l.bare), rack = file.lang === 'ruby' && /^\s*throttle\s*\(?\s*["']/.test(l.code), name = rack ? 'throttle' : m?.[2];
     // A route or function that goes away takes its limit with it.
     const gone = !rack && ((m?.[1] && !/^(use|all)$/i.test(m[1]) && !came.some((c) => routeOf(c.code, file.lang))) || h.lines.slice(b, j).some((x) => symbolOf(x.code, file.lang)));
     if (name && !gone && !added.includes(name.toLowerCase())) add({ id: 'limit-removed', level: 'medium', items: [show(name, 40)], title: (n) => `Takes off the rate limit ${list(n)}`, why: 'One visitor or bot can now send as many requests as they like, for example to guess passwords.', check: 'Confirm another limit covers this.', file, line: came[0]?.n ?? h.lines[j]?.n ?? l.o, raw: l.text });
-    const was = lasts(l), now = was && came.map((c) => ({ c, v: lasts(c) })).find((x) => x.v);
-    if (now && now.v.secs > was.secs && /token|jwt|session|cookie|auth|login|sign/i.test(`${file.path} ${h.lines.map((x) => x.code).join(' ')}`)) add({ id: 'login-limit', level: 'medium', items: [`${was.say} to ${now.v.say}`], title: (n) => `Logins or tokens now last longer: ${list(n)}`, why: 'A stolen or forgotten login stays useful for longer.', check: 'Confirm the new value fits your security rules.', file, line: now.c.n, raw: now.c.text });
+    // Several lifetimes in one block: compare with the line that says the same thing, else with the one in the same place.
+    const timed = was ? came.map((c) => ({ c, v: lasts(c) })).filter((x) => x.v) : [], rest = (x) => squash(x.code).replace(/["']\d+\w*["']/, '');
+    const twin = timed[was ? h.lines.slice(b, i).filter(lasts).length : 0], own = (x) => rest(x.c) === rest(l), now = twin && own(twin) ? twin : timed.find(own) ?? twin;
+    if (now && now.v.secs > was.secs && /token|jwt|session|cookie|auth|login|sign/i.test(`${file.path} ${h.lines.map((x) => x.code).join(' ')}`)) add({ id: 'login-longer', level: 'medium', items: [`${was.say} to ${now.v.say}`], title: (n) => `Logins or tokens now last longer: ${list(n)}`, why: 'A stolen or forgotten login stays useful for longer.', check: 'Confirm the new value fits your security rules.', file, line: now.c.n, raw: now.c.text });
   });
 }
 
@@ -512,6 +515,15 @@ function sizeRisk(files, add) {
 
 const AUTH_PATH = /(^|[/_.-])(auth|authn|authz|oauth2?|login|sessions?|permissions?|jwt|csrf|passwords?|acl|rbac|policies|policy)([/_.-]|$)/i;
 
+/** "Effect": "Deny" in the same policy statement: it names everyone in order to refuse them. */
+function denies(lines, i) {
+  for (const step of [-1, 1]) for (let k = i + step; k >= 0 && k < lines.length && Math.abs(k - i) < 20; k += step) {
+    const c = lines[k].t === '-' ? '' : lines[k].code;
+    if (/["']Effect["']\s*:/.test(c)) return /:\s*["']Deny/.test(c);
+    if (step < 0 ? /\{\s*$/.test(c) : /^\s*\}\s*,?\s*(?:\{|\]|$)/.test(c)) break;
+  }
+  return false;
+}
 /** The first added line that isn't an import, to point at. */
 const firstReal = (f) => { const l = f.hunks.flatMap((h) => h.lines).find((x) => x.t === '+' && x.code.trim() && !/^\s*(import|from|use|using|require)\b/.test(x.code)); return { line: l?.n ?? null, raw: l?.text ?? f.path }; };
 /** Whole words in the path only: "recharge" and "checkout" (git) are not about money. */
@@ -557,6 +569,7 @@ export function findRisks(data, { deadline = Infinity } = {}) {
           // The rule text itself, in a list of patterns, is not an offence.
           if (!r.bare && new RegExp('^\\s*(?:re|pattern|regex)\\s*[:=]').test(l.code)) continue;
           if (r.id === 'auth-skipped' && /\\[bsw]/.test(l.code)) continue; // a scanner's own search pattern
+          if (/Principal/.test(m[0]) && denies(h.lines, i)) continue;
           const level = r.id === 'shell-input' && !USERISH.test(text) && r.level === 'high' ? 'medium' : r.level;
           add({ id: r.id, level, title: () => r.title(m), why: r.why, check: r.check, file: f, line: l.n, raw: l.text });
         }

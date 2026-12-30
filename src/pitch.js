@@ -176,7 +176,7 @@ export async function writePitch(analyzed, { askModel = ask, log = () => {}, bud
   const danger = facts.verdict === "stop" ? facts.risks.find((r) => r.level === "high") : null;
   if (!danger && kept && p.but_wait === safe.but_wait) { // the model's own lines may already have told this one
     const told = `${p.hook} ${p.reveal} ${p.demo}`.toLowerCase(), names = (x) => (x.match(/[\w#.-]*[a-z][A-Z]\w*|\w+\.\w+/g) ?? []).map((w) => w.replace("#", "").toLowerCase());
-    const fresh = sayable(facts, null).find((x) => !names(x).some((w) => told.includes(w)));
+    const fresh = sayable(facts, null).find((x) => !told.includes(x.toLowerCase()) && !names(x).some((w) => told.includes(w)));
     if (fresh) p.but_wait = `But wait, there's more! ${it(fresh)}!`; else if (names(p.but_wait).some((w) => told.includes(w))) p.but_wait = "But wait, there's more! Actually, no. That's all of it. Isn't it beautiful?";
   }
   if (danger) p.but_wait = `But wait, there's a catch! ${it(bare(danger.title))}!`;
