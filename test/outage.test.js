@@ -2,6 +2,7 @@
 import test from "node:test"; import assert from "node:assert/strict"; import fs from "node:fs/promises"; import http from "node:http"; import os from "node:os"; import path from "node:path";
 import { Studio } from "../src/studio.js"; import { readPublicCommit, readPush } from "../src/github.js"; import { template } from "../src/pitch.js"; import { forgetConnectors } from "../src/connectors.js";
 
+const awake = setInterval(() => {}, 1000); test.after(() => clearInterval(awake)); // a waiting fetch alone does not keep Node 22 running
 const nap = (ms) => new Promise((r) => setTimeout(r, ms)), sha = (c) => c.repeat(40);
 const commit = (c) => ({ sha: sha(c), parents: [{}], commit: { message: `Commit ${c}`, author: { name: "Ana", date: "2026-12-29T10:00:00Z" } }, stats: { additions: 1, deletions: 1 }, files: [{ filename: `src/${c}.js`, status: "modified", additions: 1, deletions: 1, changes: 2, patch: "@@ -1 +1 @@\n-const a = 1;\n+const a = 2;" }] });
 // One small server is both connectors. broken(path) may answer in its place: { status, body } or "slow", or "drip" (headers, then silence).
