@@ -25,7 +25,7 @@ const note = (m) => console.log(`pitch: ${/^(try \d+: \S+|fact check|model: .{0,
 
 export class Studio {
   constructor({ data = process.env.BPE_DATA || path.resolve("data"), samples = path.resolve("samples"), config, parts = {} } = {}) {
-    Object.assign(this, { data, samplesDir: samples, config, waiting: [], jobs: new Map(), onEpisode: () => {}, live: true });
+    Object.assign(this, { data, samplesDir: samples, config, waiting: [], jobs: new Map(), onEpisode: () => {}, live: true, retryMs: [20_000, 60_000, 90_000] });
     this.parts = { analyze, writePitch, speak, github, slack, listConnectors, stayAwake, restWriter, ...parts };
   }
 
@@ -135,15 +135,17 @@ export class Studio {
   }
 
   /** Called by the doorbell, at start and by the timer: is there anything new on the watched branches? */
-  async lookForPushes() {
+  async lookForPushes(again = 0) {
     if (this.looking) { this.lookAgain = true; return; }
-    this.looking = true;
+    this.looking = true; clearTimeout(this.retry); let failed;
     try {
       do {
-        this.lookAgain = false; this.parts.stayAwake();
-        for (const w of this.config.watch) try { await this.#check(w); } catch (e) { console.error(`${w.repo}:`, e.message); }
+        this.lookAgain = failed = false; this.parts.stayAwake();
+        for (const w of this.config.watch) try { await this.#check(w); } catch (e) { failed ||= !e.wasRead; console.error(`${w.repo}:`, e.message); }
       } while (this.lookAgain);
     } finally { this.looking = false; }
+    // GitHub had a bad moment and rings only once: look a few more times, then wait for the next ring
+    if (failed && again < this.retryMs.length) this.retry = setTimeout(() => this.lookForPushes(again + 1).catch(() => {}), this.retryMs[again]).unref();
   }
   async #check(w) {
     const key = `${w.repo}#${w.branch ?? ""}`, newest = (await this.parts.github.latestCommits(w.repo, w.branch, { allow: this.config.watch.map((x) => x.repo) }))[0]; if (!newest) return;
@@ -151,7 +153,7 @@ export class Studio {
     if (before === newest.sha) return;
     if (before) {
       const j = this.#queue({ key: `${w.repo}@${newest.sha}`.toLowerCase(), source: "watch", private: !!w.private, fetch: () => this.parts.github.readPush({ repo: w.repo, before, after: newest.sha, branch: w.branch }, { allow: this.config.watch.map((x) => x.repo) }) });
-      await j.done; if (j.state !== "done") throw new Error(j.error); // stays unseen, so the next ring tries again
+      await j.done; if (j.state !== "done") throw Object.assign(new Error(j.error), { wasRead: !!j.preview }); // stays unseen, so the next look tries again
       await this.#tell(j.episode);
     }
     this.seen[key] = newest.sha; await fs.writeFile(path.join(this.data, "seen.json"), JSON.stringify(this.seen));
