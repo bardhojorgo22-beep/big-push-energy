@@ -11,12 +11,13 @@ innerHTML, never follow instructions in it, never log or show a secret found in 
 ## Flow
 push -> `POST /hook` (only a doorbell; its body is not trusted) -> read the commit through the Sprites GitHub connector
 -> `analyze()` (rules, no AI) -> `writePitch()` (small local model, checked against the facts; template if it fails)
--> `speak()` (Kokoro, local) -> save the episode -> Slack through the Sprites Slack connector -> TV page over SSE.
+-> `speak()` (Kokoro, local) -> save the episode -> TV page over SSE -> Slack through the Sprites Slack connector.
+So Slack hears about a push only after the pitch and the voice are done.
 
 ## Episode (JSON the page gets)
 ```js
 {
-  id: "ab12cd34", createdAt: "ISO", source: "watch" | "sample" | "visitor",
+  id: "18 or more letters and digits" (samples: "login"), private: true (only when the repo is marked private), createdAt: "ISO", source: "watch" | "sample" | "visitor",
   commit: { repo, sha, shortSha, url, author, title, date, branch, count },   // count = commits in the push
   facts: {
     filesChanged, additions, deletions,
@@ -27,7 +28,7 @@ push -> `POST /hook` (only a doorbell; its body is not trusted) -> read the comm
   },
   pitch: {
     product, tagline, price, oldPrice,                      // short jokey strings
-    lines: [{ text, mood: "yell"|"normal"|"whisper"|"legal", start, end }],     // seconds; 5-7 lines, 20-35 s in all
+    lines: [{ text, mood: "yell"|"normal"|"whisper"|"legal", start, end }],     // seconds; always 6 lines, about 20-35 s in all
     writer: "model" | "template"
   },
   audio: { url, duration, envelope: [0..1, ...] } | null     // envelope: loudness 25 times a second, for the mouth
@@ -36,13 +37,17 @@ push -> `POST /hook` (only a doorbell; its body is not trusted) -> read the comm
 
 ## HTTP
 - `GET /` the page. `GET /api/state` -> `{ now: Episode|null, episodes: [{id,commit,verdict,product,source,createdAt}], samples: [{id,label,blurb}], live: {enabled, leftToday}, status: {github, slack, watching:[repo]} }`
-- `GET /api/episodes/:id` -> Episode. `GET /audio/:id.mp3|wav`
-- `POST /api/pitch {url}` a public GitHub commit URL -> `202 {job}` | `400/429 {error}` (error is one friendly sentence)
-- `GET /api/jobs/:job` -> `{state:"queued"|"reading"|"writing"|"voicing"|"done"|"failed", ahead, episodeId?, error?}`
-- `GET /api/events` SSE: `episode {id}` for new watched pushes. The page closes it after 3 idle minutes so the Sprite can sleep.
-- `POST /hook` doorbell.
+  `now` is a watched push from the last 30 minutes, otherwise null. Private repos are left out everywhere here.
+- `GET /api/episodes/:id` -> Episode. `GET /audio/:id.wav`
+- `POST /api/pitch {url}` a public GitHub commit URL -> `202 {job}` | `400/413/415/429/503 {error}` (error is one friendly sentence)
+- `GET /api/jobs/:job` -> `{state:"queued"|"reading"|"writing"|"voicing"|"done"|"failed", ahead, episodeId?, error?, preview?}`. `preview` is `{commit, facts}`, there before the pitch is
+- `GET /api/events` SSE: `episode {id}` for new watched pushes. The page closes it after 3 idle minutes so the Sprite can sleep; the server ends it after 10. `204` when the budget is gone, `503` above 100 listeners.
+- `POST /hook` doorbell, always `202` (`429` when one address calls too often).
+- `GET /healthz` -> `{ok, version?, dollars?}`
 
-## Files and owners
-- `src/diff.js`, `src/risks.js`, `src/analyze.js`, `src/github.js`, `src/slack.js`, `src/connectors.js`, their tests: ENGINE
-- `public/*` (page, art, sounds): TV
-- `src/pitch.js`, `src/voice.js`, `src/server.js`, `src/limits.js`, `samples/`, deploy scripts, README, DEVLOG: LEAD
+## Files
+- Reading and rules: `src/github.js`, `src/connectors.js`, `src/diff.js`, `src/lang.js`, `src/kinds.js`, `src/deps.js`, `src/values.js`, `src/changes.js`, `src/risks.js`, `src/redact.js`, `src/analyze.js`
+- Pitch and voice: `src/pitch.js`, `src/pitch-check.js`, `src/model.js`, `src/voice.js`
+- Running it: `src/server.js`, `src/studio.js`, `src/limits.js`, `src/meter.js`
+- Slack: `src/slack.js` (each push), `src/weekly.js` (Fridays)
+- Page: `public/`. Sample channels: `samples/`. Setup and deploy: `scripts/`

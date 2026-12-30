@@ -6,37 +6,36 @@
 
 ![Buck Pushwell, hit by foam spears, selling a commit](docs/spears.jpg)
 
-BIG PUSH ENERGY is an agent that lives on a [Fly.io Sprite](https://fly.io/sprites). It watches GitHub pushes, works out what
-changed, flags the risky parts and tells the team on Slack. Then Buck, a late-night TV salesman, *sells* the commit
-on The Push Channel, in a pitch written and voiced from the real diff.
+- **What it is:** an agent on a [Fly.io Sprite](https://fly.io/sprites) that reads the pushes to a GitHub repo's default branch.
+- **Why it's funny:** Buck, a late-night TV salesman, *sells* the commit in about 30 seconds, in a pitch written and voiced from the real diff. You can throw foam spears at him, or press Mute.
+- **Why it's useful:** **the fine print** next to the TV has a verdict, what changed, each risk, what to check, and links to the file and line. The same facts go to the team on Slack.
 
-You can throw foam spears at him until he shuts up. You can also press Mute. The useful part doesn't need him:
-next to the TV is **the fine print**, with the verdict, what changed, each risk, what to check, and links to the exact lines.
-
-Built for Fly.io [Hack-mas 2026](https://fly.io/hackmas). His sweater is knitted from the diff: green stitches were added, red ones removed.
+Built for Fly.io [Hack-mas 2026](https://fly.io/hackmas). His sweater is knitted from the diff: green stitches for added lines, red ones for removed lines.
 
 ## Try it
 
 Open [the page](https://big-push-energy-casod.sprites.app), press **Turn on the TV**, change channels, throw things. Then paste a link to any public GitHub commit.
-He yells the author's name in about a second, the facts follow, and his own pitch takes about a minute and a half. No sign-up.
-The live demo runs on one dollar, so it makes up to 12 new pitches a day, 45 in all. The five sample channels always work.
+He yells the author's name after about a second and the facts appear. His own pitch takes one to two minutes. No sign-up.
+The live demo runs on one dollar, so there are limits on new pitches: 2 an hour and 4 a day per visitor, 12 a day and 45 in all for everyone. The five sample channels don't count.
 
 ## How it works
 
 ```
 git push ──> /hook (a doorbell) ──> GitHub connector: what really changed?
                                           │
-                     rules, no AI:  facts, risks, verdict ──> Slack connector: calm, useful message
-                                          │                              │
-              small local model: the jokes, then a fact check            └─ "Watch the pitch"
+                     rules, no AI:  facts, risks, verdict
+                                          │
+              small local model: the jokes, then a fact check
                                           │
                        local voice ──> The Push Channel
+                                          │
+                       Slack connector: the facts, one joke, "Watch the pitch"
 ```
 
 - **Facts come from rules, jokes from AI.** `src/risks.js` finds things like dropped tables, removed login checks, committed secrets,
   disabled TLS checks and invisible characters. The model never decides what is risky, and Buck's small print is read straight from the rules.
-- **Buck may exaggerate feelings, not facts.** Every line is checked twice: plain code looks for numbers, names and technologies that aren't in
-  the diff, then the model rereads its own lines as a strict fact checker. Lines that fail are replaced. It isn't perfect: trust the fine print.
+- **Buck may exaggerate feelings, not facts.** Plain code looks for numbers, names and technologies that aren't in the diff,
+  then the model rereads its own claims as a strict fact checker (not the joke price at the end). Lines that fail are replaced. Some mistakes still get through: trust the fine print.
 - **Free and local.** The writer is Qwen3.5-4B through llama.cpp, the voice is Kokoro-82M. Both run on the Sprite. No AI account, no AI key.
 - **It sleeps.** The model only stays in memory while it is needed (loaded, not mapped: a Sprite's dynamic memory [throws mapped files out](DEVLOG.md)), and the page hangs up its live connection after 3 quiet minutes, so the Sprite can nap.
 
@@ -44,27 +43,31 @@ git push ──> /hook (a doorbell) ──> GitHub connector: what really change
 
 - GitHub and Slack are reached through [Sprites connectors](https://docs.fly.io/sprites/sprites-2/connectors). The tokens stay with Fly.io.
 - The webhook needs no secret either. It is only a doorbell: whatever arrives is thrown away, and the agent asks GitHub itself.
-- Commit text is untrusted. It can't reach a shell, HTML or Slack formatting, secrets found in a diff are hidden everywhere, and the model has no tools to misuse.
+- Commit text is untrusted. It can't reach a shell, HTML or Slack formatting, secrets that the rules recognise are hidden, and the model has no tools to misuse.
 - A visitor's link is read anonymously, never through the owner's connector, so nobody can use the demo to look into private repos.
-- Pushes to repos marked `"private": true` are never listed on the page; only the unguessable link in Slack opens them.
-- The public demo is limited per visitor, per day, in total and by queue length, and it counts its own dollars.
+- **Everything it watches is public on the page by default.** A repo marked `"private": true` in `data/config.json` is never listed; only the unguessable link in Slack opens its shows.
+  `deploy.sh` doesn't set that mark, and `up` and `update` overwrite the file, so don't point the script at a private repo.
+- The public demo is limited per visitor, per day, in total and by queue length. It estimates its own cost and stops visitor pitches at $0.60.
 
 ## Run it
 
-You need Node 22+, x64 Linux (WSL works), about 4 GB of memory and 3.5 GB of disk.
+You need Node 22+. The page and the sample channels work straight after `git clone` with `npm start`.
+New pitches also need the setup step: x64 Linux (WSL works), about 4 GB of memory and 4 GB of disk.
 
 ```bash
 git clone https://github.com/bardhojorgo22-beep/big-push-energy && cd big-push-energy
-bash scripts/setup.sh     # downloads the model, the voice and llama.cpp
+bash scripts/setup.sh     # about 3 GB: the model, the voice and llama.cpp
 npm start                 # http://localhost:8080
 npm test
 ```
+
+At home you paste commit links, 2 an hour and 4 a day. Watching a repo and Slack need the connectors, so they only work on a Sprite.
 
 On a Sprite, with [flyctl](https://fly.io/docs/flyctl/install/) signed in:
 
 ```bash
 export ORG=my-org WATCH=me/my-repo SLACK_CHANNEL=C0123456789
-scripts/deploy.sh check   # changes nothing
+scripts/deploy.sh check   # runs the tests, changes nothing on Fly.io
 scripts/deploy.sh up      # stops at the first problem, safe to repeat
 ```
 
@@ -74,7 +77,7 @@ and sets a spending limit before it installs anything. The full checklist is in 
 ## Good to know
 
 - The rules read patterns, not meaning. "Looks calm" is not a code review.
-- The dangerous commits on the sample channels come from a [pretend shop](https://github.com/bardhojorgo22-beep/big-push-energy/tree/demo-shop) and are bad on purpose. The samples were made by the agent itself; we picked good takes.
+- Four of the five sample channels, including both dangerous commits, come from a [pretend shop](https://github.com/bardhojorgo22-beep/big-push-energy/tree/demo-shop); Redis is a real commit. The bad ones are bad on purpose. The samples were made by the agent itself; we picked good takes.
 - `DEVLOG.md` shows how it was built, with real output, including the pitches that went wrong.
 
 ## Credits
