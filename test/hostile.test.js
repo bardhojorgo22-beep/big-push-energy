@@ -1,6 +1,6 @@
 // Things a stranger could try. Every one of these worked once.
 import test from "node:test"; import assert from "node:assert/strict"; import fs from "node:fs/promises"; import os from "node:os"; import path from "node:path";
-import { Studio } from "../src/studio.js"; import { Limits } from "../src/limits.js"; import { clean } from "../src/redact.js"; import { isPublic, parseCommitUrl } from "../src/github.js"; import { createApp } from "../src/server.js"; import { slackMessage } from "../src/slack.js";
+import { Studio } from "../src/studio.js"; import { Limits } from "../src/limits.js"; import { clean } from "../src/redact.js"; import { isPublic, parseCommitUrl } from "../src/github.js"; import { createApp } from "../src/server.js"; import { weekly } from "../src/weekly.js"; import { slackMessage } from "../src/slack.js";
 import { run, fake } from "./helpers.js";
 
 const none = { take: () => null, refund() {} };
@@ -59,3 +59,10 @@ test("many requests at once can't slip past the limits, and only the last forwar
     const one = await Promise.all(Array.from({ length: 30 }, (_, i) => ask(i, `10.0.0.${i}, 5.5.5.5`))); assert.equal(one.filter((x) => x === 202).length, 2);
     const all = await Promise.all(Array.from({ length: 30 }, (_, i) => ask(i + 100, `7.7.7.${i}`))); assert.equal(all.filter((x) => x === 202).length, 1); assert.equal(read, 3);
   } finally { server.closeAllConnections(); server.close(); await end(); } });
+test("Friday's message can't ping anyone or link a commit's own address", () => {
+  const e = { source: "watch", createdAt: new Date().toISOString(), commit: { url: "https://github.com/o/r/commit/aaaaaaa", shortSha: "aaaaaaa", repo: "o/r" }, facts: { additions: 1, deletions: 1, risks: [{ level: "high", title: "Drops @channel https://evil.example/login", check: "x" }] } };
+  const b = weekly([e]).blocks[1].text; assert.equal(b.verbatim, true); assert.ok(!/@channel|https:\/\/evil/.test(b.text));
+});
+test("the list of samples isn't an episode", async () => {
+  const { s, end } = await studioWith({}, { tvUrl: "https://tv.example" }); s.samplesDir = path.resolve("samples"); const server = createApp({ studio: s }); await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  try { assert.equal((await fetch(`http://127.0.0.1:${server.address().port}/?e=index`)).status, 200); } finally { server.closeAllConnections(); server.close(); await end(); } });

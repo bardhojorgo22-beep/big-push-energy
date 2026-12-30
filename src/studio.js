@@ -58,7 +58,7 @@ export class Studio {
     this.links = await this.parts.listConnectors().catch(() => ({})); this.linksAt = Date.now(); return this.links;
   }
 
-  async episode(id) { return (await read(path.join(this.data, "episodes", `${id}.json`))) ?? (await read(path.join(this.samplesDir, `${id}.json`))) ?? null; }
+  async episode(id) { if (id === "index") return null; return (await read(path.join(this.data, "episodes", `${id}.json`))) ?? (await read(path.join(this.samplesDir, `${id}.json`))) ?? null; }
   async audioFile(id) { const a = path.join(this.data, "audio", `${id}.wav`); return (await fs.stat(a).catch(() => null)) ? a : path.join(this.samplesDir, `${id}.wav`); }
 
   job(id) {
