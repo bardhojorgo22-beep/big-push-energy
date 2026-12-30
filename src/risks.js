@@ -23,7 +23,7 @@ const js = ['js'];
 const USERISH = /\b(req|request|params|query|body|input|argv|args|user\w*|payload|headers?|url|filename|event|data)\b/i;
 const LINE_RULES = [
   // Certificates
-  { id: 'tls-off', level: 'high', re: /rejectUnauthorized["']?\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED["'\]]*\s*[:=]\s*["']?0|InsecureSkipVerify\s*[:=]\s*true|CURLOPT_SSL_VERIFY(?:PEER|HOST)\s*(?:,|=>)\s*(?:false|0)|danger_accept_invalid_(?:certs|hostnames)\(\s*true|\bVERIFY_NONE\b|_create_unverified_context|check_hostname\s*=\s*False|verify\s*=\s*False(?=\s*[,)])|ssl_verify["']?\s*[:=]\s*(?:false|0)|strict-ssl["']?\s*[= ]\s*false|TrustAllCerts|ALLOW_ALL_HOSTNAME_VERIFIER/,
+  { id: 'tls-off', level: 'high', re: /rejectUnauthorized["']?\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED["'\]]*\s*[:=]\s*["']?0|InsecureSkipVerify\s*[:=]\s*true|CURLOPT_SSL_VERIFY(?:PEER|HOST)\s*(?:,|=>)\s*(?:false|0)|danger_accept_invalid_(?:certs|hostnames)\(\s*true|\bVERIFY_NONE\b|_create_unverified_context|check_hostname\s*=\s*False|verify\s*=\s*False(?=\s*[,)])|ssl_verify["']?\s*[:=]\s*(?:false|0)|strict-ssl["']?\s*[= ]\s*false|TrustAllCerts|ALLOW_ALL_HOSTNAME_VERIFIER|\bNoopHostnameVerifier\.INSTANCE|\bDangerousAcceptAnyServerCertificateValidator\b|ServerCertificate(?:Custom)?ValidationCallback\s*\+?=[^;]{0,80}=>\s*true\b|\b(?:h|set(?:SSL|Default)?H)ostnameVerifier\s*[({][^;]{0,60}->\s*true\b|\bHttp::withoutVerifying\(\)|->withoutVerifying\(\)/,
     not: /add_argument|jwt|def /,
     title: () => 'HTTPS certificate checking is turned off', why: 'Anyone on the network path can pretend to be the server and read or change the traffic.', check: 'Turn it back on, or trust the one certificate you need.' },
   // CORS
@@ -45,7 +45,7 @@ const LINE_RULES = [
   { id: 'raw-html', level: 'medium', langs: js, re: /dangerouslySetInnerHTML\s*=\s*\{\{\s*__html\s*:\s*(?!["'`])[\w$]|\.innerHTML\s*\+?=\s*(?:[\w$]+(?:[.[(]|\s*[;,]?\s*$)|`[^`]*\$\{)|\.insertAdjacentHTML\([^,]+,\s*(?:[\w$]|`[^`]*\$\{)/, not: /sanitiz|purify|escape|highlight/i,
     title: () => 'Raw HTML is put into the page', why: 'If the text can come from a user, their script runs in other people\'s browsers.', check: 'Set it as text, or clean it with a sanitizer first.' },
   // Auth switched off by a flag
-  { id: 'auth-skipped', level: 'high', re: /verify_signature["']?\s*[:=]\s*(?:False|false)|algorithms?["']?\s*[:=]\s*\[?\s*["']none["']|skip_(?:before_action|before_filter)\s+:(?:authenticate|authorize|require_|verify_)\w*|\bcsrf\(\)\s*\.\s*disable\(\)|@csrf_exempt|web\.ignoring\(\)/,
+  { id: 'auth-skipped', level: 'high', re: /verify_signature["']?\s*[:=]\s*(?:False|false)|algorithms?["']?\s*[:=]\s*\[?\s*["']none["']|skip_(?:before_action|before_filter)\s+:(?:authenticate|authorize|require_|verify_)\w*|\bcsrf\(\)\s*\.\s*disable\(\)|\bcsrf\(\s*(?:\w*Configurer::disable|\(?(\w+)\)?\s*->\s*\1\.disable\(\))|\bcsrf\s*\{\s*(?:it\.)?disable\(\)|@csrf_exempt|web\.ignoring\(\)/,
     title: (m) => (/csrf/.test(m[0]) ? 'Forged-request (CSRF) protection is turned off here' : /signature|none/.test(m[0]) ? 'Login tokens are accepted without checking their signature' : 'The login check is skipped here'),
     why: 'Requests that used to be refused can now get through.', check: 'Confirm it is meant, and that something else protects this path.' },
   { id: 'auth-skipped', level: 'medium', re: /@AllowAnonymous\b|\[AllowAnonymous\]|@PermitAll\b|\.permitAll\(\)|permission_classes\s*=\s*[[(]\s*(?:permissions\.)?AllowAny/,
@@ -219,7 +219,7 @@ function namedDrop(file, add) {
 }
 
 // ---------- removed login checks ----------
-const GUARD = /(?:@|\b)(requireAuth\w*|require_?login|login_required|permission_required|user_passes_test|require_permissions?|ensure_?(?:Authenticated|LoggedIn|Admin)\w*|isAuthenticated|is_authenticated|authenticate_user!?|authenticate!|authorize!|authorize_\w+!?|verifyToken|verify_token|verifyJwt|verify_jwt\w*|jwt\.verify|jwtVerify|checkAuth\w*|check_?permissions?|has_?permission\w*|requirePermission\w*|requireRole\w*|hasRole|has_role|requireAdmin\w*|require_admin\w*|isAdmin|is_admin|is_superuser|PreAuthorize|RolesAllowed|Secured|UseGuards|Authenticated|AuthGuard|authMiddleware|auth_middleware|AuthRequired|BasicAuth|csrfProtection|verify_authenticity_token|protect_from_forgery|timingSafeEqual|ConstantTimeCompare|compare_digest)\b/i;
+const GUARD = /(?:@|\b)(requireAuth\w*|require_auth\w*\b(?!\s*[=:])|(?<=^\s*\[)Authorize(?=\s*[\](,])|(?<=\$this->)authorize(?=\()|IsGranted|denyAccessUnlessGranted|require_?login|login_required|permission_required|user_passes_test|require_permissions?|ensure_?(?:Authenticated|LoggedIn|Admin)\w*|isAuthenticated|is_authenticated|authenticate_user!?|authenticate!|authorize!|authorize_\w+!?|verifyToken|verify_token|verifyJwt|verify_jwt\w*|jwt\.verify|jwtVerify|checkAuth\w*|check_?permissions?|has_?permission\w*|requirePermission\w*|requireRole\w*|hasRole|has_role|requireAdmin\w*|require_admin\w*|isAdmin|is_admin|is_superuser|PreAuthorize|RolesAllowed|Secured|UseGuards|Authenticated|AuthGuard|authMiddleware|auth_middleware|AuthRequired|BasicAuth|csrfProtection|verify_authenticity_token|protect_from_forgery|timingSafeEqual|ConstantTimeCompare|compare_digest)\b/i;
 const GUARD_ALL = new RegExp(GUARD.source, 'gi');
 
 // "if (!loggedIn) return": the plain version of a guard, with no well-known name to look for.
@@ -274,7 +274,7 @@ function authRemoved(file, add, files) {
       const holds = gone.some((l) => symbolOf(l.code, file.lang) || (routeOf(l.code, file.lang) && !came.some((c) => routeOf(c.code, file.lang)?.path === routeOf(l.code, file.lang).path)) || /^\s*(?:class|def)\b/.test(l.bare));
       const wasUsed = guards.filter((g) => {
         const word = GUARD.exec(g.bare)[1].toLowerCase();
-        const calls = /[(@!]|^\s*(?:before_action|prepend_before_action|protect_from_forgery)|,\s*\w+\s*,/.test(g.bare);
+        const calls = /[(@!]|^\s*\[Authorize\b|^\s*(?:before_action|prepend_before_action|protect_from_forgery)|,\s*\w+\s*,/.test(g.bare);
         return calls && !added.toLowerCase().includes(word);
       });
       if (wasUsed.length && !holds && !came.some((l) => GUARD.test(l.bare)) && !/auth|permission|guard|login|csrf|role/i.test(came.map((l) => l.bare).join(' '))) {

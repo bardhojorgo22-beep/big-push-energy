@@ -26,7 +26,8 @@ export const SECRET_SHAPES = [
 ];
 export const PRIVATE_KEY = /-----BEGIN (?:[A-Z]{2,12} ){0,2}PRIVATE KEY(?: BLOCK)?-----/;
 const URL_PASSWORD = /([a-z][a-z0-9+.-]{1,20}:\/\/)([^\s:/@'"`<>]{0,80}):([^\s/@'"`<>]{1,200})@([A-Za-z0-9._-]{1,200})/gi;
-const NAMED = /((?:^|[\s"'`{,;(.$_-])[\w.-]{0,40}(?:passw(?:or)?d|passphrase|secret|api[_-]?key|access[_-]?key|private[_-]?key|auth[_-]?token|access[_-]?token|refresh[_-]?token|client[_-]?secret|credentials?)[\w-]{0,24}["'`]?\s{0,4}(?::=|=>|[:=])\s{0,4})(["'`])([^"'`\s]{6,400})\2/gi;
+// The name may carry a type (Rust, TypeScript, Swift) or sit in PHP's define().
+const NAMED = /((?:^|[\s"'`{,;(.$_-])[\w.-]{0,40}(?:passw(?:or)?d|passphrase|secret|api[_-]?key|access[_-]?key|private[_-]?key|auth[_-]?token|access[_-]?token|refresh[_-]?token|client[_-]?secret|credentials?)[\w-]{0,24}["'`]?\s{0,4}(?::\s{0,3}&?(?:'static\s{1,3})?\w{1,20}\??\s{0,3}=|:=|=>|[:=]|(?<=\bdefine\(\s{0,3}["'][\w.-]{1,80}["']\s{0,4}),)\s{0,4})(["'`])([^"'`\s]{6,400})\2/gi;
 
 // The same without quotes, as in YAML and .env files.
 const NAMED_BARE = /((?:passw(?:or)?d|passphrase|secret|api[_-]?key|access[_-]?key|private[_-]?key|token|credentials?)[\w-]{0,24}\s{0,3}[:=]\s{0,3})([^\s"'`$<>(){}[\],;]{8,400})(?=\s|$)/gi;
@@ -72,7 +73,7 @@ export function findNamedSecret(text) {
     const v = m[3];
     if (v.length < 16 || looksFake(v) || /^[a-z]+([-_./ ][a-z]+)*$/i.test(v) || /^(https?:|\/|\.|@)/.test(v)) continue;
     if (!/\d/.test(v) || !/[A-Za-z]/.test(v) || entropy(v) < 3.5) continue;
-    const key = /([\w.-]+)["'`]?\s*(?::=|=>|[:=])\s*$/.exec(m[1]);
+    const key = /([\w.-]+)["'`]?\s*(?::\s*&?(?:'static\s+)?\w+\??\s*=|:=|=>|[:=,])\s*$/.exec(m[1]);
     return { id: 'named', name: key ? key[1] : 'secret', index: m.index, value: v };
   }
   return null;
