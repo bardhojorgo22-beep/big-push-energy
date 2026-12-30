@@ -183,3 +183,7 @@ Shrinking the model's memory first (`--no-repack`, 4.8 to 3.1 GiB) didn't help, 
 ### 30 December, 03:00: eight screens at once
 
 Opening the page in eight window sizes at the same time gave a dead blue TV: `429 Too Many Requests`, from our own limiter. One page is 17 files and a visitor waiting for a pitch asks once a second, so three people in one office would have locked each other out. Page files now have their own, much larger allowance, and a waiting page tries again instead of giving up. The same test showed channel buttons crushed together on short laptop screens and a TV taller than a phone held sideways. Both fixed.
+
+### 30 December, 03:10: more shows for the same dollar
+
+Measured on the Sprite, a show costs about $0.0065, not the $0.015 we feared. Up to now Fly has estimated $0.16 for everything, including the 3 GB install and all the tests. So visitors get 12 pitches a day and 45 in total. Even at the feared price our meter stops them at $0.60, and the total stays around $0.53.
