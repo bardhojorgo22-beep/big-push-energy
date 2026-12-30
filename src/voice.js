@@ -58,7 +58,7 @@ export async function loadVoice() {
 /** One program run per show: every line in, every recording out. */
 function sayAll(lines, timeoutMs = 90_000) {
   return new Promise((yes, no) => {
-    const p = spawn(PYTHON, ["-I", here("./say.py")], { env: { PATH: process.env.PATH, HOME: process.env.HOME, HF_HUB_OFFLINE: "1", VOICE_THREADS: process.env.VOICE_THREADS ?? "4" }, timeout: timeoutMs, killSignal: "SIGKILL" }), out = []; let err = "";
+    const p = spawn(PYTHON, ["-I", here("./say.py")], { env: { PATH: process.env.PATH, HOME: process.env.HOME, HF_HOME: here("../models/hf"), HF_HUB_OFFLINE: "1", VOICE_THREADS: process.env.VOICE_THREADS ?? "4" }, timeout: timeoutMs, killSignal: "SIGKILL" }), out = []; let err = "";
     p.stdout.on("data", (d) => out.push(d)); p.stderr.on("data", (d) => (err = (err + d).slice(-400))); p.on("error", no); p.stdin.on("error", () => {});
     p.on("close", (code) => {
       const b = Buffer.concat(out), clips = [];

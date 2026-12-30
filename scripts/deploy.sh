@@ -113,7 +113,9 @@ case $DO in
     sp automations create -o "$ORG" "$S" friday-sale --cron '0 16 * * FRI' --timezone "${TZ_NAME:-UTC}" --exec --after sleep_if_woken --timeout 5m -- sh -c "cd $APP && node src/weekly.js" || echo "note: no Friday message"
     sp usage -o "$ORG" "$S" || true
     echo "Next: add $(url)/hook as a push webhook on ${WATCH:-the watched repo} (no secret: it is only a doorbell)." ;;
-  update) check; exists || die "there is no Sprite yet: use 'up'"; push; serve; smoke ;;
+  update) check; exists || die "there is no Sprite yet: use 'up'"; push
+    on --timeout 15m -- bash "$APP/scripts/voice.sh" || echo "note: no natural voice, the old one speaks"
+    serve; smoke ;;
   test) smoke ;;
   why) # times one pitch on the Sprite, without touching the running show
     [[ ${2:-} =~ ^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/commit/[0-9a-f]{7,40}$ ]] || die "give the link of a public commit"

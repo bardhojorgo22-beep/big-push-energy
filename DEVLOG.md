@@ -246,3 +246,21 @@ Tokens last thirty days now instead of fifteen minutes!
 ```
 
 That was a made-up example in a test. The brief picked lines full of quotes and numbers first, and tests are full of those. When real code changed, he now sees only that. The same seven commits, old brief and new brief: three claims taken from examples before, none after. He still slips sometimes ("adds three carrier codes"), which is why the fine print doesn't come from him.
+
+### 30 December, 12:00: "way too robotic"
+
+Joani listened to Buck and said his voice was way too robotic. Fair. Kokoro was run at 1.25 times its speed, pitched up and squashed flat. Buck now speaks through Pocket TTS, which also runs on the processor. Laptop, four threads, the same four lines:
+
+```
+bill_boerst audio 21.0 made in 5.4
+javert audio 26.7 made in 6.9
+marius audio 19.0 made in 5.0
+```
+
+A 31-second show takes about 15 seconds to record, and the voice needs 1.1 GB, but only after the writer has left. Nobody can hear a test, so a speech recogniser listened to every recording. It caught one: the opening "Yoooo!" was heard as "You". It is now a real "Yo!", stretched. Kokoro stays as the understudy.
+
+Three samples said things that weren't true ("The old code checked three fields for a phone number"). The model wrote new takes, we read each line against its commit and threw most of them out: "It adds that missing O" (it was the R), "waiting five hundred times longer" (it waits 500 milliseconds longer).
+
+On an iPhone he could have been silent on a visitor's own commit: Safari wants sound to start in a tap, and the pitch arrives a minute later. One audio element, woken by the tap, now says every pitch. If the browser still refuses, the TV says TAP FOR SOUND and the captions carry on. Tried in Safari's engine, not on a real iPhone.
+
+We also found a neighbour: "But Wait", another entry, is a home-shopping channel for tasks you are avoiding. Buck sells commits, with the risks attached.
