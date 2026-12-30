@@ -125,6 +125,7 @@ export class Show {
     this.state = state;
     $("#screen").classList.toggle("off", state === "off"); $(".tv").classList.toggle("lit", state === "play"); if (state !== "play") this.clock?.replaceChildren();
     $("#start").hidden = state !== "off"; $("#badge").hidden = state === "off";
+    $("#aim").setAttribute("aria-label", state === "off" ? "The TV is off. Press to switch it on." : "Aim at Buck. Arrow keys move the target, Space throws a foam spear.");
     state === "play" ? this.roll?.play() : this.roll?.pause();
     this.osd();
     this.onState?.(state);

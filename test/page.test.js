@@ -40,6 +40,14 @@ test("the receipt's barcode does not restyle the full-screen cards", () => {
   const css = readFileSync(new URL("../public/style.css", import.meta.url), "utf8"), show = readFileSync(new URL("../public/js/show.js", import.meta.url), "utf8");
   for (const [, kind] of show.matchAll(/this\.card\("(\w+)"/g)) assert.doesNotMatch(css, new RegExp("(^|[},])\\s*\\." + kind + "\\b", "m"), kind);
 });
+test("white words on the red and pink remote buttons are easy to read", () => {
+  const css = readFileSync(new URL("../public/style.css", import.meta.url), "utf8");
+  const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+  for (const key of ["throw", "mute"]) {
+    const stops = css.match(new RegExp("^\\.key\\." + key + " \\{ background: linear-gradient\\((#\\w{6}), (#\\w{6})\\)", "m")).slice(1);
+    for (const c of stops) assert.ok(1.05 / (light(c) + .05) >= 4.5, `${key} ${c}`);
+  }
+});
 test("price is split into the big number and the rest", () => {
   assert.deepEqual(splitPrice("ONLY $0.00 PLUS TECHNICAL DEBT"), { big: "$0.00", before: "ONLY", after: "PLUS TECHNICAL DEBT" });
   assert.equal(splitPrice("your dignity").big, "your dignity");

@@ -88,9 +88,9 @@ button { cursor: pointer; }
 .key:active { transform: translateY(3px); box-shadow: 0 1px 0 #0b0a0e; }
 .key:disabled { opacity: .5; cursor: default; }
 .key kbd { font: 700 12px/1 var(--print); margin-left: 8px; border: 1px solid currentcolor; border-radius: 4px; padding: 2px 5px; }
-.key.mute { background: linear-gradient(#e8332b, #b3100b); min-width: 98px; font-size: 18px; }
+.key.mute { background: linear-gradient(#d92a22, #b3100b); min-width: 98px; font-size: 18px; }
 .key.mute[aria-pressed="true"] { background: #fff; color: #a30c07; box-shadow: 0 1px 0 #0b0a0e, 0 0 0 3px #e8332b; transform: translateY(3px); }
-.key.throw { background: linear-gradient(#ff5fae, #d6176f); }
+.key.throw { background: linear-gradient(#d91c72, #b8125d); }
 .key.ch { flex: 1 1 0; min-width: 0; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 3px; }
 .ch b { font-size: 18px; line-height: 1; color: var(--cheese); }
 .ch span { font-size: 13px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
@@ -147,6 +147,7 @@ button { cursor: pointer; }
 .sheet details p { margin-top: 7px; }
 .knit { color: var(--soft); font-size: 14px; margin-top: 16px; }
 .note { padding: 10px 13px; background: #fff3c4; margin-bottom: 14px; }
+@media (pointer: coarse) { .sheet a { display: inline-block; padding: 14px 0; } .sheet summary { padding: 9px 0; } }
 
 /* ---------- reruns ---------- */
 .guide ol { list-style: none; padding: 0; margin-top: 6px; border-top: 2px solid #8a6547; }
@@ -200,4 +201,4 @@ code.in { font: .88em ui-monospace, Consolas, monospace; background: #f1f3f6; bo
 .slip table { width: 100%; border-collapse: collapse; margin: 12px 0; border-block: 2px dashed #14181f; } .slip th { text-align: left; font-weight: 400; padding: 3px 8px 3px 0; overflow-wrap: anywhere; } .slip td { text-align: right; vertical-align: top; padding: 3px 0; white-space: nowrap; }
 .slip .big th, .slip .total th, .slip .total td { font-weight: 700; } .slip .total { border-top: 2px dashed #14181f; font-size: 18px; } .slip .warn { color: #a30c07; font-weight: 700; } .slip .warn th { font-weight: 700; }
 .barcode { display: flex; justify-content: center; gap: 2px; height: 42px; margin-top: 14px; } .barcode i { background: #14181f; width: 1px; } .barcode .w2 { width: 2px; } .barcode .w3 { width: 3px; } .barcode .w4 { width: 4px; }
-#receipt form { padding: 14px; }
+#receipt form { position: sticky; bottom: 0; padding: 12px 14px 16px; background: linear-gradient(#2d2b35, #17161c); border-radius: 0 0 14px 14px; }

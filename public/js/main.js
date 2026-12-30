@@ -9,6 +9,7 @@ const facts = $("#facts"), msg = $("#formmsg"), say = (t) => { $("#say").textCon
 let state = null, current = null, turnedOn = false, busy = false, waiting = null, before = null, loadNo = 0;
 
 const show = new Show({ say, onState(s) {
+  if ((s === "down" || s === "break") && document.activeElement?.matches("#throw, #replay")) $("#aim").focus({ preventScroll: true }); // a disabled button drops the keyboard focus
   $("#throw").disabled = s === "off" || s === "down" || s === "break";
   $("#replay").disabled = s === "break" || busy;
   if (s === "idle" && waiting && !busy) { const id = waiting; waiting = null; setTimeout(() => interrupt(id), 900); }
@@ -57,6 +58,7 @@ function mark() {
 }
 
 function drawState() {
+  const had = document.activeElement?.dataset?.id, box = document.activeElement?.closest?.("#channels, #reruns"); // these buttons are about to be replaced
   $("#channels").replaceChildren(...(state.samples ?? []).slice(0, 5).map((x, i) => h("button", { type: "button", class: "key ch", "data-id": x.id, title: clean(x.blurb, 160), "aria-pressed": "false", onclick: () => pick(x.id) }, h("b", { "aria-hidden": "true" }, String(i + 2)), h("span", {}, clean(x.label, 40)))));
   const st = state.status ?? {}, on = (v) => v === true || v?.connected === true || /^(connected|ok|on)$/i.test(v ?? "");
   const watching = (st.watching ?? []).map((r) => clean(r, 60));
@@ -73,6 +75,7 @@ function drawState() {
     return h("li", {}, h("button", { type: "button", "data-id": e.id, onclick: () => pick(e.id) }, h("small", { class: "t" }, time), h("span", {}, h("b", {}, h("bdi", {}, clean(e.product, 80))), h("small", { class: "r" }, h("bdi", {}, clean(e.commit?.repo, 80)), ": ", h("bdi", {}, clean(e.commit?.title, 110)))), h("small", { class: `v-${e.verdict}` }, { stop: "Stop", look: "Look", calm: "Calm" }[e.verdict] ?? "")));
   }) : [h("li", {}, "No reruns yet. Paste a commit above to make the first one.")]));
   mark();
+  if (had && box) box.querySelector(`[data-id="${CSS.escape(had)}"]`)?.focus({ preventScroll: true });
 }
 async function refresh() { state = await api("/api/state"); drawState(); }
 
@@ -116,7 +119,7 @@ const aim = $("#aim");
 let byKey = false;
 aim.addEventListener("click", (e) => {
   if (show.state === "off") return turnOn();
-  if (e.detail === 0 && byKey) return show.throwAtCross(); // Space or Enter
+  if (e.detail === 0 && (byKey || !(e.clientX || e.clientY))) return show.throwAtCross(); // Space or Enter, or a screen reader's click without a place
   const p = show.toStage(e.clientX, e.clientY);
   show.hideCross(); show.throwAt(p.x, p.y);
 });
@@ -145,6 +148,7 @@ $("#pitch").addEventListener("submit", async (e) => {
   let ok = false;
   try { const u = new URL(url); ok = u.protocol === "https:" && /^(www\.)?github\.com$/.test(u.host) && /^\/[^/]+\/[^/]+\/(pull\/\d+\/)?commits?\/[0-9a-f]{7,64}/i.test(u.pathname); } catch { /* not a link */ }
   if (!ok) return fail("That is not a GitHub commit link. Open a commit on GitHub and copy its address. It ends in /commit/ and a long code.");
+  if (document.activeElement === $("#sell")) $("#aim").focus({ preventScroll: true });
   busy = true; $("#sell").disabled = $("#replay").disabled = true; $("#sell").textContent = "Selling…";
   if (matchMedia("(max-width: 860px)").matches) scrollTo({ top: 0 });
   try {
@@ -202,8 +206,9 @@ async function interrupt(id) {
   before = current;
   const y = scrollY;
   await show.newsFlash(ep);
-  const old = before;
+  const old = before, reading = facts.contains(document.activeElement);
   put(ep, { play: true, back: old ? () => { put(old); facts.focus(); } : null });
+  if (reading) facts.focus({ preventScroll: true });
   scrollTo({ top: y });
   say(`New push to ${clean(ep.commit.repo, 80)}: ${clean(ep.commit.title, 120)}`);
 }
