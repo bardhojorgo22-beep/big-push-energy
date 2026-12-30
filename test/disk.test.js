@@ -24,6 +24,14 @@ test("a full disk doesn't wipe the counters or the list of seen pushes", { skip:
     assert.equal(new Limits({ file: x.at("limits.json") }).used, 40); assert.equal(new Meter({ file: x.at("meter.json") }).total, 0.66); assert.deepEqual(JSON.parse(await fs.readFile(x.at("seen.json"), "utf8")), { "o/r#": "old" });
   } finally { await x.end(); }
 });
+test("no room for a second file: the counters are still kept", async () => {
+  const x = await folder(); try {
+    for (const f of ["limits.json.new", "meter.json.new"]) await fs.mkdir(x.at(f)); // stands in for a disk without one free block
+    await fs.writeFile(x.at("limits.json"), JSON.stringify({ all: [], used: 40 })); await fs.writeFile(x.at("meter.json"), JSON.stringify({ dollars: 0.6600012345 })); // longer than what comes next
+    let t = 0; new Limits({ file: x.at("limits.json"), total: 45 }).take("1.2.3.4"); const m = new Meter({ file: x.at("meter.json"), read: () => ({ cpu: t / 1000, gib: 1 }), now: () => t }); t = 10_000; m.tick();
+    assert.equal(new Limits({ file: x.at("limits.json") }).used, 41); assert.ok(Math.abs(new Meter({ file: x.at("meter.json") }).total - m.total) < 1e-5); assert.ok(m.total > 0.6601);
+  } finally { await x.end(); }
+});
 test("a show that can't be saved gives the turn back, leaves nothing behind, and the next one works", async () => {
   const x = await folder(); let full = true; try {
     const s = await studio(x.dir, { speak: async (l, f) => { await fs.writeFile(f, "sound"); if (full) await fs.rename(x.at("episodes"), x.at("gone")); return { lines: l, duration: 1, envelope: [0] }; } });
