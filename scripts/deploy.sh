@@ -67,7 +67,7 @@ push() {
   say "Sending the code"
   git archive --format=tar.gz -o "$T/app.tgz" HEAD
   sp file push -o "$ORG" -s "$S" "$T/app.tgz" /tmp/app.tgz
-  on -- sh -c "mkdir -p $APP/data && tar xzf /tmp/app.tgz -C $APP && rm /tmp/app.tgz"
+  on -- sh -c "mkdir -p $APP/data && tar xzf /tmp/app.tgz -C $APP" # /tmp/app.tgz stays: it belongs to root there
   URL=$(url); [ -n "$URL" ] || die "the Sprite has no address"
   WATCH=${WATCH:-} SLACK_CHANNEL=${SLACK_CHANNEL:-} URL=$URL node -e '
     const e = process.env; console.log(JSON.stringify({ watch: e.WATCH ? [{ repo: e.WATCH }] : [], slackChannel: e.SLACK_CHANNEL || null, tvUrl: e.URL }, null, 2))' > "$T/config.json"
