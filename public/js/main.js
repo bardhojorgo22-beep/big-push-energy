@@ -96,6 +96,7 @@ function turnOn(quiet) {
   turnedOn = true;
   if (quiet !== undefined) setMuted(quiet);
   show.play({ intro: !greeted }); greeted = true;
+  if ($("#screen").getBoundingClientRect().top < 0) document.querySelector(".tv").scrollIntoView(); // small screens: the button is below the picture
   $("#aim").focus({ preventScroll: true });
 }
 $("#turnon").onclick = () => turnOn(false);
@@ -151,7 +152,7 @@ $("#pitch").addEventListener("submit", async (e) => {
     for (const end = Date.now() + 12 * 60e3; ; await new Promise((r) => setTimeout(r, shown ? 1000 : 200))) {
       if (Date.now() > end) throw new Error("This one is taking too long. Try a smaller commit, or come back in a few minutes.");
       let j;
-      try { j = await api(`/api/jobs/${encodeURIComponent(job)}`); misses = 0; } catch (err) { if (err.status || ++misses > 4) throw err; continue; }
+      try { j = await api(`/api/jobs/${encodeURIComponent(job)}`); misses = 0; } catch (err) { if ((err.status && err.status !== 429) || ++misses > 6) throw err; await new Promise((r) => setTimeout(r, 2000)); continue; }
       if (j.state === "failed") throw new Error(clean(j.error, 240) || "The pitch did not work out. Try another commit.");
       if (j.state === "done") { await show.hypeEnd(); await open(j.episodeId, { play: true }); input.value = ""; break; }
       // the useful part is ready long before the jokes are

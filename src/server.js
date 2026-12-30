@@ -18,7 +18,8 @@ function readVersion(data) { try { return /^[0-9a-f]{7,40}/.exec(readFileSync(pa
 
 export function createApp({ studio, limits = new Limits(), publicDir = path.resolve("public"), trustProxy = !!process.env.BPE_TRUST_PROXY }) {
   const version = readVersion(studio.data);
-  const cheap = new Gate(240, 60_000), bell = new Gate(20, 60_000), listeners = new Set();
+  // a whole office shares one address: a page is 17 files, and waiting for a pitch is a question a second
+  const files = new Gate(3000, 60_000), cheap = new Gate(900, 60_000), bell = new Gate(20, 60_000), listeners = new Set();
   studio.onEpisode = (e) => { if (e.source === "watch") for (const r of listeners) r.write(`event: episode\ndata: ${JSON.stringify({ id: e.id })}\n\n`); };
 
   const ipOf = (req) => (trustProxy && (req.headers["fly-client-ip"] || String(req.headers["x-forwarded-for"] ?? "").split(",").pop().trim())) || req.socket.remoteAddress || "?";
@@ -42,7 +43,7 @@ export function createApp({ studio, limits = new Limits(), publicDir = path.reso
   return http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, "http://tv"), p = url.pathname, get = req.method === "GET" || req.method === "HEAD", ip = ipOf(req); let m;
-      if (!cheap.ok(limits.key(ip))) return json(res, 429, { error: "Easy on the remote! Try again in a minute." });
+      if (!(p.startsWith("/api/") || p === "/hook" ? cheap : files).ok(limits.key(ip))) return json(res, 429, { error: "Easy on the remote! Try again in a minute." });
 
       if (p === "/hook" && req.method === "POST") {
         // Only a doorbell. Whatever GitHub (or anyone) sends is thrown away; the agent looks for itself, so there is no secret to keep and nothing to forge.

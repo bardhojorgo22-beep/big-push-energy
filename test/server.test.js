@@ -88,3 +88,12 @@ test("a shared link names its show, harmlessly, and never a private one", async 
     ep.private = true; await fs.writeFile(file, JSON.stringify(ep)); assert.equal(await page(j.episodeId), "Big Push Energy");
   } finally { await s.end(); }
 });
+
+test("an office full of visitors behind one address can all open the page and wait for a pitch", async () => {
+  const s = await setup(); try {
+    const get = async (p, n) => { const r = await Promise.all(Array.from({ length: n }, () => fetch(s.base + p).then(async (x) => { await x.arrayBuffer(); return x.status; }))); return r.filter((x) => x === 429).length; };
+    let no = 0; for (let i = 0; i < 6; i++) no += await get("/js/dom.js", 60) + await get("/api/state", 60); assert.equal(no, 0); // about 20 page loads and 6 people waiting
+    for (let i = 0; i < 10; i++) no += await get("/api/state", 60); assert.ok(no > 0, "but not without end");
+    assert.equal(await get("/", 1), 0, "and the page itself still opens");
+  } finally { await s.end(); }
+});
