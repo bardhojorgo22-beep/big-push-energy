@@ -19,7 +19,7 @@ async function onAir({ config = {}, meter, ...app } = {}) {
 
 test("neither a private push nor a visitor's pitch is announced on the public event line", { timeout: 10_000 }, async () => {
   const s = await onAir({ config: { watch: [{ repo: "o/hidden", private: true }, { repo: "o/open" }] } }); try {
-    while (Object.keys(s.studio.seen).length < 2) await new Promise((r) => setTimeout(r, 5)); // the first look only takes notes
+    while (s.studio.looking || Object.keys(s.studio.seen).length < 2) await new Promise((r) => setTimeout(r, 5)); // the first look only takes notes
     const line = (await fetch(`${s.base}/api/events`)).body.getReader(); let heard = "";
     assert.equal(await s.order("b"), 202); while (!s.studio.index.length) await new Promise((r) => setTimeout(r, 5)); // a visitor's pitch, for that visitor only
     s.push("2".repeat(40)); await s.studio.lookForPushes(); // the private one is made first, so it would be heard first
@@ -98,4 +98,15 @@ test("only eight risks are shown, so the serious one comes first, and it decides
 });
 test("a committed key file is a reason to stop, whatever is in it", () => {
   for (const file of ["deploy/id_rsa", "certs/shop.p12", "config/credentials.json"]) { const { risks, verdict } = run([[file, "+x", "added"]]).facts; assert.ok(risks.some((r) => r.id === "secret-file" && r.level === "high"), file); assert.equal(verdict, "stop"); }
+});
+
+test("an inner error stays inside, and a push that failed is tried again at the next ring", { timeout: 10_000 }, async () => {
+  const s = await onAir({ config: { watch: [{ repo: "o/open" }] } }), { github } = s.studio.parts, { readPush } = github, nap = () => new Promise((r) => setTimeout(r, 5)); try {
+    while (s.studio.looking || !Object.keys(s.studio.seen).length) await nap();
+    github.readPublicCommit = github.readPush = async () => { throw new Error("connect ECONNREFUSED /run/inner.sock"); };
+    assert.equal(await s.order("a"), 202); const job = [...s.studio.jobs.keys()].at(-1); while (s.studio.job(job).state !== "failed") await nap();
+    const told = await (await fetch(`${s.base}/api/jobs/${job}`)).text(); assert.match(told, /fell off the set/); assert.doesNotMatch(told, /inner/);
+    s.push("2".repeat(40)); await s.studio.lookForPushes(); assert.equal(s.studio.index.length, 0);
+    github.readPush = readPush; await s.studio.lookForPushes(); assert.equal(s.studio.index.length, 1);
+  } finally { await s.end(); }
 });
