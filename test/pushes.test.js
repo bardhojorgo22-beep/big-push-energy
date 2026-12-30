@@ -1,6 +1,6 @@
 // Unusual pushes through the whole path: doorbell, reading, rules, show, Slack payload. Only GitHub, Slack and the model are stand-ins.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs/promises'; import os from 'node:os'; import path from 'node:path';
-import { createApp } from '../src/server.js'; import { Studio } from '../src/studio.js'; import { writePitch } from '../src/pitch.js'; import { forgetConnectors } from '../src/connectors.js'; import { startFakeGateway } from './fake-gateway.js';
+import { createApp } from '../src/server.js'; import { Studio } from '../src/studio.js'; import { writePitch } from '../src/pitch.js'; import { forgetConnectors } from '../src/connectors.js'; import * as github from '../src/github.js'; import { startFakeGateway } from './fake-gateway.js';
 
 const sha = (n) => String(n).padStart(4, '0').repeat(10), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const file = (filename, patch, more) => { const a = (patch?.match(/^\+/gm) ?? []).length, d = (patch?.match(/^-/gm) ?? []).length; return { filename, status: 'modified', additions: a, deletions: d, changes: a + d, ...(patch && { patch }), ...more }; };
@@ -14,7 +14,7 @@ const compare = (status, from, list) => ({ status, total_commits: list.length, b
 async function air(start, steps, { slow = 0 } = {}) {
   const list = [...start], compares = {}, gw = await startFakeGateway({ commits: { 'acme/shop': list }, compares }), data = await fs.mkdtemp(path.join(os.tmpdir(), 'bpe-'));
   process.env.SPRITE_GATEWAY_URL = gw.url; forgetConnectors();
-  const studio = new Studio({ data, samples: path.join(data, 'none'), config: { watch: [{ repo: 'acme/shop', branch: 'main' }], slackChannel: 'C1', tvUrl: 'https://tv.example' }, parts: { stayAwake() {}, restWriter: async () => {},
+  const studio = new Studio({ data, samples: path.join(data, 'none'), config: { watch: [{ repo: 'acme/shop', branch: 'main' }], slackChannel: 'C1', tvUrl: 'https://tv.example' }, parts: { github: { ...github, isPublic: async () => true }, stayAwake() {}, restWriter: async () => {},
     writePitch: async (a) => { await wait(slow); return writePitch(a, { askModel: async () => { throw new Error('no model here'); } }); }, speak: async (l) => ({ lines: l.map((x) => ({ ...x, start: 0, end: 1 })), duration: 1, envelope: [0] }) } });
   const app = createApp({ studio }), ring = () => fetch(`http://127.0.0.1:${app.address().port}/hook`, { method: 'POST', body: '{}' }), settle = async () => { do await wait(25); while (studio.looking || studio.working); };
   try {

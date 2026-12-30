@@ -8,7 +8,7 @@ const commit = (repo, sha) => ({ repo, sha, shortSha: sha.slice(0, 7), url: `htt
 async function onAir({ config = {}, meter, ...app } = {}) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "bpe-k-")); let head = "1".repeat(40);
   const studio = new Studio({ data: path.join(dir, "data"), samples: path.join(dir, "none"), config, parts: {
-    github: { parseCommitUrl, readPublicCommit: async (u) => { const t = parseCommitUrl(u); return { commit: commit(`${t.owner}/${t.repo}`, t.sha) }; }, latestCommits: async () => [{ sha: head }], readPush: async ({ repo, after }) => ({ commit: commit(repo, after) }) },
+    github: { parseCommitUrl, isPublic: async () => true, readPublicCommit: async (u) => { const t = parseCommitUrl(u); return { commit: commit(`${t.owner}/${t.repo}`, t.sha) }; }, latestCommits: async () => [{ sha: head }], readPush: async ({ repo, after }) => ({ commit: commit(repo, after) }) },
     analyze: (r) => ({ commit: r.commit, facts, forModel: "x" }), listConnectors: async () => ({}), stayAwake() {}, restWriter() {}, slack: {},
     writePitch: async (a) => ({ ...template(a), lines: [] }), speak: async (lines) => ({ lines, duration: 1, envelope: [0] }) } });
   await studio.open(); studio.meter = meter; const server = createApp({ studio, ...app }); await new Promise((r) => server.listen(0, "127.0.0.1", r));
