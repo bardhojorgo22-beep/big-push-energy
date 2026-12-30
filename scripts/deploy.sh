@@ -114,7 +114,7 @@ case $DO in
     [[ ${2:-} =~ ^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/commit/[0-9a-f]{7,40}$ ]] || die "give the link of a public commit"
     sp file push -o "$ORG" -s "$S" scripts/why.mjs "$APP/scripts/why.mjs" >/dev/null
     T1=${THREADS:-4}; on --timeout 5m -- sh -c "cd $APP && BPE_LLAMA_PORT=8098 BPE_THREADS=$T1 node scripts/why.mjs $2"; sp usage -o "$ORG" "$S" --start 1h ;;
-  threads) sp file push -o "$ORG" -s "$S" scripts/threads.mjs "$APP/scripts/threads.mjs" >/dev/null; on --timeout 6m -- sh -c "cd $APP && BPE_LLAMA_PORT=8098 node scripts/threads.mjs 4 6 8" ;;
+  threads) sp file push -o "$ORG" -s "$S" scripts/threads.mjs "$APP/scripts/threads.mjs" >/dev/null; on --timeout 6m -- sh -c "cd $APP && BPE_LLAMA_PORT=8098 node scripts/threads.mjs ${2:-4}; pkill -f '[p]ort 8098'; echo left over: \$(pgrep -fc '[p]ort 8098'); uptime; ps -eo pid,etimes,time,comm --sort=-time | head -6" ;;
   logs) sp logs -o "$ORG" --service http --no-tail "$S" | tail -"${2:-60}" ;;
   usage) sp usage -o "$ORG" "$S" --start 7d; sp spend-limit -o "$ORG" "$S" ;;
   limit) [[ ${2:-} =~ ^0\.[0-9]{1,2}$ ]] || die "give an amount under one dollar, like 0.60"; sp spend-limit set -o "$ORG" "$S" "$2" ;;
