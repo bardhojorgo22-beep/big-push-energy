@@ -40,6 +40,34 @@ test('stays inside Slack limits on a huge episode', () => {
   for (const b of m.blocks) { if (b.text) assert.ok(b.text.text.length <= 3000); for (const x of b.elements || []) if (typeof x.text === 'string') assert.ok(x.text.length <= 3000); }
 });
 
+test('the phone notification says the risk before the title, and how many there are', () => {
+  const e = episode(drop, 'tidy up a few things '.repeat(20));
+  e.facts.risks = [e.facts.risks[0], ...Array(7).fill({ ...e.facts.risks[0], title: 'Another one' })];
+  const { text } = slackMessage(e);
+  assert.ok(text.indexOf(e.facts.risks[0].title.slice(0, 20)) < 40, text); // a locked phone shows about 100 characters
+  assert.match(text, /and 7 more/);
+  assert.ok(text.indexOf('acme/shop') < text.indexOf('tidy up'));
+  assert.match(slackMessage({ ...e, facts: { ...e.facts, verdict: 'calm', risks: [] } }).text, /^Nothing risky found: tidy up/);
+});
+
+test('a calm push with small notes never says nothing was found', () => {
+  const e = episode([['a.js', '+debugger;']], 'Tidy the cart'), m = slackMessage(e), n = e.facts.risks.length;
+  assert.equal(e.facts.verdict, 'calm'); assert.ok(n >= 1);
+  assert.ok(!JSON.stringify(m).includes('Nothing risky'), m.text);
+  assert.match(m.blocks[0].text.text, /large_green_circle: \*Looks calm, 1 small note\*/);
+  assert.match(m.text, /^Looks calm, 1 small note: A debugging stop was left in\. acme\/shop: Tidy the cart$/);
+});
+
+test('risks that do not fit are counted, never cut in half', () => {
+  const e = episode(drop);
+  e.facts.risks = Array.from({ length: 8 }, (_, i) => ({ ...e.facts.risks[0], title: `Risk ${i} ${'<&>'.repeat(60)}`, check: `Check ${i} is whole.` }));
+  const t = slackMessage(e).blocks.map((b) => b.text?.text || '').find((x) => x.includes('Check before'));
+  const shown = t.match(/Check \d is whole\./g).length;
+  assert.ok(t.length <= 3000 && shown >= 1);
+  assert.equal(t.match(/\*Risk \d/g).length, shown);
+  assert.ok(t.endsWith(`and ${8 - shown} more`), t.slice(-60));
+});
+
 test('posts through the gateway with no key, retries once on 429, explains errors', async () => {
   const gw = await startFakeGateway();
   try {
