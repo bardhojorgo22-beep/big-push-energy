@@ -63,7 +63,7 @@ function drawState() {
   $("#channels").replaceChildren(...(state.samples ?? []).slice(0, 5).map((x, i) => h("button", { type: "button", class: "key ch", "data-id": x.id, title: clean(x.blurb, 160), "aria-pressed": "false", onclick: () => pick(x.id) }, h("b", { "aria-hidden": "true" }, String(i + 2)), h("span", {}, clean(x.label, 40)))));
   const st = state.status ?? {}, on = (v) => v === true || v?.connected === true || /^(connected|ok|on)$/i.test(v ?? "");
   const watching = (st.watching ?? []).map((r) => clean(r, 60));
-  if (state.backup) $("#status").replaceChildren(h("li", { class: "off" }, "Backup copy: only the sample channels. ", h("a", { href: state.backup }, "Try the live page")));
+  if (state.backup) $("#status").replaceChildren(h("li", { class: "off" }, "Backup copy: only the sample channels. The live version runs on a tiny budget and is mainly for the judges. ", h("a", { href: state.backup }, "Live version")));
   else $("#status").replaceChildren(
     h("li", { class: on(st.github) ? "on" : "off" }, on(st.github) ? "GitHub connected" : "GitHub not connected"),
     h("li", { class: on(st.slack) ? "on" : "off" }, on(st.slack) ? "Slack connected" : "Slack not connected"),
@@ -75,7 +75,7 @@ function drawState() {
   $("#reruns").replaceChildren(...(list.length ? list.slice(0, 12).map((e, i) => {
     const d = new Date(e.createdAt), time = Number.isNaN(+d) ? "" : d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
     return h("li", { class: i > 2 && !allReruns ? "more" : "" }, h("button", { type: "button", "data-id": e.id, onclick: () => pick(e.id) }, h("small", { class: "t" }, time), h("span", {}, h("b", {}, h("bdi", {}, clean(e.product, 80))), h("small", { class: "r" }, h("bdi", {}, clean(e.commit?.repo, 80)), ": ", h("bdi", {}, clean(e.commit?.title, 110)))), h("small", { class: `v-${e.verdict}` }, { stop: "Stop", look: "Look", calm: "Calm" }[e.verdict] ?? "")));
-  }) : [h("li", {}, "No reruns yet. Paste a commit above to make the first one.")]));
+  }) : [h("li", {}, (state.backup ? "Reruns only play on the live version." : "No reruns yet. Paste a commit above to make the first one."))]));
   if (list.length > 3 && !allReruns) $("#reruns").append(h("li", { class: "all" }, h("button", { type: "button", onclick: () => { allReruns = true; drawState(); $("#reruns").children[3]?.querySelector("button")?.focus({ preventScroll: true }); } }, `Show all ${Math.min(12, list.length)} reruns`)));
   mark();
   if (had && box) box.querySelector(`[data-id="${CSS.escape(had)}"]`)?.focus({ preventScroll: true });

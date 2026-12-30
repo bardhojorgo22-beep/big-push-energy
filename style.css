@@ -226,3 +226,4 @@ code.in { font: .88em ui-monospace, Consolas, monospace; background: #f1f3f6; bo
 .slip .big th, .slip .total th, .slip .total td { font-weight: 700; } .slip .total { border-top: 2px dashed #14181f; font-size: 18px; } .slip .warn { color: #a30c07; font-weight: 700; } .slip .warn th { font-weight: 700; }
 .barcode { display: flex; justify-content: center; gap: 2px; height: 42px; margin-top: 14px; } .barcode i { background: #14181f; width: 1px; } .barcode .w2 { width: 2px; } .barcode .w3 { width: 3px; } .barcode .w4 { width: 4px; }
 #receipt form { position: sticky; bottom: 0; padding: 12px 14px 16px; background: linear-gradient(#2d2b35, #17161c); border-radius: 0 0 14px 14px; }
+#status a { color: #ffd84a; }
