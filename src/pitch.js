@@ -120,7 +120,7 @@ const WARM = ["Fresh off the keyboard, folks, and still WARM!", "I have been awa
 
 /** Used when the model is missing, too slow or wrong: always true, a little less funny. */
 export function template({ commit, facts }) {
-  const s = commit.sha, main = facts.files[0]?.kind ?? "code", thing = KIND[main] ?? "code", be = /s$/.test(thing) ? "Are" : "Is", danger = facts.verdict === "stop" ? facts.risks.find((r) => r.level === "high") : null;
+  const s = commit.sha, main = (facts.files.find((f) => !["test", "docs", "lock", "generated"].includes(f.kind)) ?? facts.files[0])?.kind ?? "code", thing = KIND[main] ?? "code", be = /s$/.test(thing) ? "Are" : "Is", danger = facts.verdict === "stop" ? facts.risks.find((r) => r.level === "high") : null;
   // said aloud, so no raw code: "`float x = a / (float)...`" is not a sales line
   const c = sayable(facts, danger);
   const n = facts.additions + facts.deletions, small = n <= 6;

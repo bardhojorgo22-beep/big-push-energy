@@ -14,9 +14,12 @@ function tellingLines(data, max = 18) {
   const topic = words((data.title || '').replace(/[^\w$]+/g, '_')).filter((w) => w.length > 3);
   const list = [];
   let order = 0;
+  // Tests and docs are full of made-up examples. Beside real changes a small model takes them for what the program does.
+  const real = data.files.some((f) => !['test', 'docs', 'lock', 'generated', 'asset'].includes(f.kind) && f.hunks.length);
   for (const f of data.files) {
+    if (real && (f.kind === 'test' || f.kind === 'docs')) continue;
     if (f.kind === 'lock' || f.kind === 'generated' || f.kind === 'asset') continue;
-    const weight = { migration: 5, code: 4, ci: 3, config: 3, deps: 3, docs: data.files.every((x) => x.kind === 'docs') ? 4 : 0, test: 1 }[f.kind] ?? 2;
+    const weight = { migration: 5, code: 4, ci: 3, config: 3, deps: 3, docs: data.files.every((x) => x.kind === 'docs') ? 4 : 0 }[f.kind] ?? 2;
     let taken = 0;
     for (const h of f.hunks) for (const l of h.lines) {
       order++;
@@ -86,7 +89,7 @@ function briefFor(data, facts, lines) {
     text += '\nLines from the diff:';
     let file = null;
     for (const x of lines) {
-      let add = x.f === file ? '' : `\n${x.f.short}`;
+      let add = x.f === file ? '' : `\n${x.f.short}${x.f.kind === 'test' ? ' (a test: made-up examples, not what the program does)' : ''}`;
       add += `\n${x.l.t} ${shorten(x.text, 110)}`;
       if (text.length + add.length > 2900) break;
       file = x.f;
