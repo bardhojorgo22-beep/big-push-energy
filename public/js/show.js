@@ -5,6 +5,7 @@ import * as set from "./set.js";
 import { lettering } from "./letters.js";
 import { Spears } from "./spears.js";
 import { sfx, setOn, unlock } from "./sound.js";
+import { unfit, shoutFor } from "./air.js";
 
 const BUCK = [250, 229], HITS_TO_QUIET = 6;
 const CAMS = { wide: [320, 240, 1], buck: [262, 206, 1.17], face: [258, 172, 1.62], mid: [262, 196, 1.34], product: [500, 296, 1.72], card: [262, 262, 1.17] };
@@ -22,9 +23,9 @@ const LOOP_FROM = 3; // the filler starts again after "look who just pushed"
 /** What Buck may shout while the pitch is being written: only things the rules have already found. */
 export function factLines({ commit: c, facts: f }) {
   const n = f.risks.length, out = [{ text: `FACT: ${plural(f.filesChanged, "file")} changed. ${f.additions} lines in, ${f.deletions} out.`, card: `+${f.additions} -${f.deletions} lines` }];
-  out.push(n ? { text: `FACT: ${plural(n, "warning")}. ${clean(f.risks[0].title, 110)}.`, card: `${plural(n, "warning")}!` } : { text: "FACT: our rules found nothing scary. They read patterns, not minds.", card: "No warnings" });
-  for (const x of f.changes.slice(0, 4)) out.push({ text: `FACT: ${clean(x, 130).replace(/`/g, "")}`, card: "Real fact" });
-  if (f.risks[0]) out.push({ text: `CHECK: ${clean(f.risks[0].check, 130)}`, card: "Check this" });
+  out.push(n ? { text: `FACT: ${plural(n, "warning")}. ${unfit(f.risks[0].title) ? "It is in the fine print" : clean(f.risks[0].title, 110)}.`, card: `${plural(n, "warning")}!` } : { text: "FACT: our rules found nothing scary. They read patterns, not minds.", card: "No warnings" });
+  for (const x of f.changes.filter((x) => !unfit(x)).slice(0, 4)) out.push({ text: `FACT: ${clean(x, 130).replace(/`/g, "")}`, card: "Real fact" });
+  if (f.risks[0] && !unfit(f.risks[0].check)) out.push({ text: `CHECK: ${clean(f.risks[0].check, 130)}`, card: "Check this" });
   return out;
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -104,7 +105,7 @@ export class Show {
   tally(n = 0) { this.customers = Math.max(0, this.customers + n); this.count.replaceChildren(set.customers(this.customers, this.tone === "stop")); }
   ticker() {
     const { commit: c, facts: f } = this.ep, box = $("#ticker");
-    const bits = () => [h("b", {}, "CALL 555-0100 "), "(do not call) ", clean(c.repo, 60), " ", clean(c.shortSha, 12), " by ", clean(c.author, 40), ". ", h("b", {}, plural(f.filesChanged, "file"), " changed, ", plural(f.risks.length, "warning"), ". "), "Operators are asleep. "];
+    const bits = () => [h("b", {}, "CALL 555-0100 "), "(do not call) ", clean(c.repo, 60), " ", clean(c.shortSha, 12), " by ", clean(shoutFor(c.author), 40), ". ", h("b", {}, plural(f.filesChanged, "file"), " changed, ", plural(f.risks.length, "warning"), ". "), "Operators are asleep. "];
     box.replaceChildren(h("span", {}, bits()), h("span", {}, bits()));
     this.roll?.cancel(); this.roll = null;
     if (calmMotion()) return;
@@ -197,7 +198,7 @@ export class Show {
   /** The diff has been read: now he knows who did it, and there is something true to show. */
   hypeFacts({ commit, facts }) {
     if (!this.ep?.hype || this.named) return; this.named = true; this.after?.forEach(clearTimeout);
-    const who = [...clean(commit.author, 60)].slice(0, 18).join("").trim() || "Somebody";
+    const who = [...clean(shoutFor(commit.author), 60)].slice(0, 18).join("").trim() || "Somebody";
     this.load({ ...this.ep, commit, facts, pitch: { ...this.ep.pitch, product: `${who} pushed!`, tagline: "The facts are in. The pitch is on its way.", lines: this.tapeLines(factLines({ commit, facts })) } }, true);
     this.captionNow = null; this.roll?.play();
     if (this.state !== "play") return;

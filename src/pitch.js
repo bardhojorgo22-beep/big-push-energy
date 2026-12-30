@@ -2,6 +2,7 @@
 // Then plain code (pitch-check.js) checks it: nothing technical may be said that isn't in the diff. If it fails, a template takes over.
 import { ask } from "./model.js";
 import { review } from "./pitch-check.js";
+import { unfit } from "../public/js/air.js";
 
 const MODEL_LINES = ["hook", "reveal", "demo", "but_wait", "offer"];
 
@@ -114,7 +115,7 @@ const it = (s) => (/^(?!This|Docs|Class)[A-Z][a-z]+s /.test(s) ? `It ${s[0].toLo
 const KIND = { docs: "words", test: "tests", deps: "parts", config: "settings", ci: "robots", migration: "tables", asset: "pictures", lock: "parts", generated: "machine-made code", code: "code" };
 
 /** What changed, as far as it can be said aloud. */
-const sayable = (facts, danger) => facts.changes.filter((x) => !/`|[{}\\]/.test(x) && bare(x).length <= 104).map(bare).filter((x) => !danger || x !== bare(danger.title));
+const sayable = (facts, danger) => facts.changes.filter((x) => !/`|[{}\\]/.test(x) && !unfit(x) && bare(x).length <= 104).map(bare).filter((x) => !danger || x !== bare(danger.title));
 const LOOK = ["Look at this!", "Feast your eyes!", "Watch closely, folks!", "Get a load of THIS!", "Camera two, zoom in!"];
 const WARM = ["Fresh off the keyboard, folks, and still WARM!", "I have been awake for NINE days and I LOVE it!", "My own mother bought two!", "Please, I have forty more in the garage!", "The studio told me to calm down. NO!"];
 
@@ -141,7 +142,7 @@ function legal(facts) {
   const r = facts.risks.filter((x) => x.level !== "low"), one = r[0] ?? facts.risks[0];
   if (!one) return "No known side effects were found by our automatic checks, which are not a doctor, or a code review.";
   const more = facts.risks.length - 1;
-  return `Side effects: ${it(bare(one.title)).replace(/^It /, "it ")}. ${bare(one.check)}.${more > 0 ? ` Plus ${more} more in the fine print.` : ""}`;
+  return `Side effects: ${unfit(one.title) ? "see the fine print" : it(bare(one.title)).replace(/^It /, "it ")}. ${unfit(one.check) ? "Read it before you order" : bare(one.check)}.${more > 0 ? ` Plus ${more} more in the fine print.` : ""}`;
 }
 
 /** analyzed: { commit, facts, forModel } -> the pitch in the shape of docs/CONTRACT.md */
@@ -179,7 +180,7 @@ export async function writePitch(analyzed, { askModel = ask, log = () => {}, bud
     const fresh = sayable(facts, null).find((x) => !names(x).some((w) => told.includes(w)));
     if (fresh) p.but_wait = `But wait, there's more! ${it(fresh)}!`; else if (names(p.but_wait).some((w) => told.includes(w))) p.but_wait = "But wait, there's more! Actually, no. That's all of it. Isn't it beautiful?";
   }
-  if (danger) p.but_wait = `But wait, there's a catch! ${it(bare(danger.title))}!`;
+  if (danger) p.but_wait = `But wait, there's a catch! ${unfit(danger.title) ? "It's in the fine print, and it is NOT pretty" : it(bare(danger.title))}!`;
   const lines = [
     { text: p.hook, mood: "yell" }, { text: p.reveal, mood: "yell" }, { text: p.demo, mood: "normal" },
     { text: p.but_wait, mood: "yell" }, { text: p.offer, mood: danger ? "whisper" : "yell" }, { text: legal(facts), mood: "legal" },
