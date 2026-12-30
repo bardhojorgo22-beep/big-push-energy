@@ -1,11 +1,9 @@
 // Keeps the public demo from being emptied by one person, or by everyone.
 import { createHash, randomBytes } from "node:crypto";
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { save } from "./save.js";
 
 const HOUR = 3600e3, DAY = 24 * HOUR;
-
-/** Replaces a file in one go: a crash halfway through must not leave a cut-off file, because that would start the count at zero. */
-export function replaceFile(file, text) { writeFileSync(`${file}.tmp`, text); renameSync(`${file}.tmp`, file); }
 
 /** One home gets a whole IPv6 network (its first four groups), so that is one visitor. */
 function network(ip) {
@@ -28,7 +26,7 @@ export class Limits {
     this.all = this.all.filter((t) => t > old);
     for (const [k, v] of this.visits) { const n = v.filter((t) => t > old); n.length ? this.visits.set(k, n) : this.visits.delete(k); }
   }
-  #save() { if (this.file) try { replaceFile(this.file, JSON.stringify({ all: this.all, used: this.used })); } catch (e) { console.error("limits:", e.message); } }
+  #save() { if (this.file) try { save(this.file, { all: this.all, used: this.used }); } catch (e) { console.error("limits:", e.message); } }
   key(ip) { return createHash("sha256").update(this.salt).update(network(String(ip))).digest("base64url").slice(0, 16); }
   leftToday() { this.#clean(); return Math.max(0, Math.min(this.everyoneDay - this.all.length, this.total - this.used)); }
   /** null when allowed (and counted), otherwise a sentence for the visitor */

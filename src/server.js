@@ -33,7 +33,7 @@ export function createApp({ studio, limits = new Limits(), publicDir = path.reso
   });
   async function file(req, res, full, cache) {
     const st = await fs.stat(full).catch(() => null);
-    if (!st?.isFile()) return json(res, 404, { error: "Nothing on this channel." });
+    if (!st?.isFile() || !st.size) return json(res, 404, { error: "Nothing on this channel." });
     const etag = `"${st.size.toString(36)}-${Math.trunc(st.mtimeMs).toString(36)}"`;
     const head = { ...SAFE, "content-type": TYPES[path.extname(full)] ?? "application/octet-stream", "cache-control": cache, "accept-ranges": "bytes", etag };
     if (String(req.headers["if-none-match"] ?? "").split(",").some((t) => t.trim().replace(/^W\//, "") === etag)) { res.writeHead(304, head); return res.end(); }
@@ -64,7 +64,7 @@ export function createApp({ studio, limits = new Limits(), publicDir = path.reso
       if (p === "/api/state") return json(res, 200, { ...(await studio.state()), live: { enabled: studio.live && !(studio.meter?.spent() >= studio.meter?.visitorCap), leftToday: limits.leftToday() } });
       if ((m = /^\/api\/episodes\/([a-z0-9-]{4,40})$/.exec(p))) { const e = await studio.episode(m[1]); return e ? json(res, 200, e) : json(res, 404, { error: "That rerun is gone." }); }
       if ((m = /^\/api\/jobs\/([a-z0-9-]{4,40})$/.exec(p))) { const j = studio.job(m[1]); return j ? json(res, 200, j) : json(res, 404, { error: "That order got lost." }); }
-      if ((m = /^\/audio\/([a-z0-9-]{4,40})\.wav$/.exec(p))) return file(req, res, await studio.audioFile(m[1]), "public, max-age=31536000, immutable");
+      if ((m = /^\/audio\/([a-z0-9-]{4,40})\.wav$/.exec(p))) return await file(req, res, await studio.audioFile(m[1]), "public, max-age=31536000, immutable");
       if (p === "/api/events") {
         if (studio.meter?.spent() >= studio.meter?.visitorCap) return res.writeHead(204, SAFE).end(); // 204 tells the browser not to call back: an open line keeps the meter running
         if (listeners.size >= 100) return json(res, 503, { error: "The switchboard is full." });

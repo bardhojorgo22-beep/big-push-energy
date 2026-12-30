@@ -9,6 +9,7 @@ import { speak } from "./voice.js";
 import * as github from "./github.js";
 import * as slack from "./slack.js";
 import { listConnectors } from "./connectors.js";
+import { save } from "./save.js";
 
 const newId = () => BigInt("0x" + randomBytes(12).toString("hex")).toString(36).padStart(18, "0");
 const read = async (f, or) => { try { return JSON.parse(await fs.readFile(f, "utf8")); } catch { return or; } };
@@ -120,17 +121,19 @@ export class Studio {
         pitch.lines = v.lines; audio = { url: `/audio/${id}.wav`, duration: v.duration, envelope: v.envelope };
       } catch (e) { console.error("voice:", e.message); pitch.lines = silentTiming(pitch.lines); }
       const ep = { id, createdAt: new Date().toISOString(), source: j.source, ...(j.private ? { private: true } : {}), commit: a.commit, facts: a.facts, pitch, audio };
-      await fs.writeFile(path.join(this.data, "episodes", `${id}.json`), JSON.stringify(ep));
+      await fs.writeFile(path.join(this.data, "episodes", `${id}.json`), JSON.stringify(ep)).catch(async (e) => { await this.#drop(id); throw e; });
       this.index.unshift(this.#card(ep)); await this.#tidy();
       j.episodeId = id; j.state = "done"; j.episode = ep;
       if (!ep.private) this.onEpisode(ep);
     } catch (e) { this.#fail(j, e); }
   }
 
+  /** a file that won't go is not worth losing a new show over */
+  async #drop(id) { for (const f of [`episodes/${id}.json`, `audio/${id}.wav`]) await fs.rm(path.join(this.data, f), { force: true }).catch((e) => console.error("tidy:", e.message)); }
   async #tidy() {
     for (const [src, keep] of [["visitor", KEEP_VISITOR], ["watch", KEEP_WATCH]]) for (const old of this.index.filter((e) => e.source === src).slice(keep)) {
       this.index.splice(this.index.indexOf(old), 1);
-      await fs.rm(path.join(this.data, "episodes", `${old.id}.json`), { force: true }); await fs.rm(path.join(this.data, "audio", `${old.id}.wav`), { force: true });
+      await this.#drop(old.id);
     }
   }
 
@@ -158,7 +161,7 @@ export class Studio {
       await j.done; if (j.state !== "done" && !j.nothingNew) throw Object.assign(new Error(j.error), { wasRead: !!j.preview }); // stays unseen, so the next look tries again
       if (!j.nothingNew) await this.#tell(j.episode);
     }
-    this.seen[key] = newest.sha; await fs.writeFile(path.join(this.data, "seen.json"), JSON.stringify(this.seen));
+    this.seen[key] = newest.sha; save(path.join(this.data, "seen.json"), this.seen);
   }
   async #tell(ep) {
     if (!this.config.slackChannel) return;
