@@ -89,3 +89,55 @@ The facts were on screen after 2 seconds; the voiced show (27.7 seconds long) wa
 > But wait, there's more! It also upgrades the math from float to double so your calculations don't wobble!
 
 The first part is right. "Saves your RAM" is Buck being Buck, and it got past both checks. Trust the fine print.
+
+## 30 December: can a stranger install it?
+
+First try: no. Files edited on Windows had Windows line endings, and `deploy.sh` broke on them:
+
+```
+scripts/deploy.sh: line 32: syntax error: unexpected end of file from `{' command on line 8
+```
+
+Fixed, and `.gitattributes` now keeps it that way. Then a fresh clone of the public repo, `scripts/setup.sh`, and one commit from the pretend shop,
+on the laptop's processor with the 45-second writing budget the Sprite will get (the 2.7 GB model file was already on disk, so its download isn't in the time):
+
+```
+setup done
+real	1m54.977s
+0s reading
+1s writing
+60s voicing
+80s done
+```
+
+Not tried yet: a real Sprite, real connectors, real Slack.
+
+## 30 December: nobody waits in silence, and Buck stops inventing benefits
+
+**The wait.** A pasted commit needs one to two minutes. Now Buck yells at once and names the author as soon as GitHub answers. Measured on the real page, from the click:
+
+```
+desktop  {"yo":359,"name":735,"text":"YOOOOOO! JOANI PUSHED!!!"}            (milliseconds)
+phone    {"yo":343,"name":735,"text":"YOOOOOO! LAZIZBEK ERGASHEV PUSHED!!!"}
+phone    pitch after 109 s: The Wall-Watcher Wobble
+```
+
+Until the pitch is ready he shouts prerecorded filler (`scripts/hype.mjs`) that says nothing about the commit, and between the jokes he holds up a card with a real fact from the rules.
+
+**"It saves your RAM!"** It didn't. Claims about effects (memory, speed, crashes, money, safety...) now need proof in the diff or the commit message, and so do buttons, menus and emails. Three of our own samples failed the new rule and were made again. Picked from four takes:
+
+```
+rejected  The Triple-Strike Credit Card Saver: "so nobody pays twice ever!"
+aired     The Receipt Re-Raiser: "If the bank line drops, it retries up to three times before giving up!"
+```
+
+**What a show costs.** Measured with 4 GB of memory, no swap, 8 threads and no graphics card, at the Sprites list prices:
+
+```
+8 writing threads  88.4 s  622 CPU-seconds  3.76 GiB on average  about $0.0087
+4 writing threads  88.8 s  496 CPU-seconds  2.96 GiB on average  about $0.0070
+```
+
+Four threads are as fast and cheaper. A bad show may take longer, up to about $0.015. Forty-five of those are $0.68, which leaves too little for installing, watching and viewers, so the limit is now 30 in total and 8 a day. The server also counts its own dollars and stops selling at $0.60, and Fly's spending limit stops everything.
+
+**Deploying.** `scripts/deploy.sh` now checks first, narrows the connectors before a Sprite exists, sets the limit before it installs, and stops at the first problem. Rehearsed against a pretend `fly` that fails on purpose: wrong organization, not signed in, a connector that ignores its lock, a refused limit, a broken download. None of this has met a real Sprite yet.

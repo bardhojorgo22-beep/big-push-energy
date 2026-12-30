@@ -18,6 +18,15 @@ const OUCH = ["OOF! That is foam. I can tell. I am a professional.", "HEY! This 
 const WIG = "NOT THE HAIR! That is my real hair. It was expensive.";
 const STAND = "HEY! You break it, you merge it!";
 
+const LOOP_FROM = 3; // the filler starts again after "look who just pushed"
+/** What Buck may shout while the pitch is being written: only things the rules have already found. */
+export function factLines({ commit: c, facts: f }) {
+  const n = f.risks.length, out = [{ text: `FACT: ${plural(f.filesChanged, "file")} changed. ${f.additions} lines in, ${f.deletions} out.`, card: `+${f.additions} -${f.deletions} lines` }];
+  out.push(n ? { text: `FACT: ${plural(n, "warning")}. ${clean(f.risks[0].title, 110)}.`, card: `${plural(n, "warning")}!` } : { text: "FACT: our rules found nothing scary. They read patterns, not minds.", card: "No warnings" });
+  for (const x of f.changes.slice(0, 4)) out.push({ text: `FACT: ${clean(x, 130).replace(/`/g, "")}`, card: "Real fact" });
+  if (f.risks[0]) out.push({ text: `CHECK: ${clean(f.risks[0].check, 130)}`, card: "Check this" });
+  return out;
+}
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Cuts a line into caption-sized pieces with times, weighted by length. */
@@ -58,11 +67,14 @@ export class Show {
     document.addEventListener("visibilitychange", () => (document.hidden ? this.pause() : this.resume()));
   }
 
+  /** Which kind of show this is. A safe commit still gets the full glitter; only a tiny one gets the beige set and a bored Buck. */
+  get tone() { const { verdict: v, additions: a, deletions: d } = this.ep.facts; return v === "calm" && (this.ep.hype || a + d > 6) ? "look" : v; }
+
   // ---------- loading ----------
-  load(ep) {
-    this.stopAudio(); clearTimeout(this.timer); this.spears.clear(); this.buck.wigOn();
-    Object.assign(this, { ep, t: 0, line: -1, hits: 0, interrupted: 0, wall: null });
-    const f = ep.facts, v = f.verdict;
+  load(ep, keep = false) { // keep: the same show goes on, only the facts behind it are new
+    if (!keep) { this.stopAudio(); clearTimeout(this.timer); this.spears.clear(); this.buck.wigOn(); Object.assign(this, { t: 0, line: -1, hits: 0, interrupted: 0, wall: null }); }
+    this.ep = ep;
+    const f = ep.facts, v = this.tone;
     this.captions = captionsFor(ep.pitch.lines, this.room());
     this.length = Math.max(ep.audio?.duration || 0, ep.pitch.lines?.at(-1)?.end || 0) + .5;
     set.paintSet(this.bg, v);
@@ -74,14 +86,22 @@ export class Show {
     this.stick = s("g"); this.count = s("g", { transform: "translate(12 308)" });
     this.stamp = s("g", { transform: "translate(494 268) rotate(-9) scale(.84)" });
     if (v === "stop") this.stamp.append(set.recallStamp());
-    this.gfx.replaceChildren(s("g", { transform: v === "stop" ? "translate(20 28)" : "translate(20 14)" }, set.ident()), s("g", { transform: "translate(546 100) rotate(7) scale(.84)" }, this.burst), this.count, this.stamp, set.lowerThird(ep.pitch, v), this.stick);
+    this.gfx.replaceChildren(s("g", { transform: v === "stop" ? "translate(20 28)" : "translate(20 14)" }, set.ident()), s("g", { transform: "translate(546 100) rotate(7) scale(.84)" }, this.burst), this.count, this.stamp, set.lowerThird(ep.pitch, v), this.clock = s("g"), this.stick, this.shout = s("g")); this.left = null;
     this.customers = v === "stop" ? 41 : 3;
     this.tally();
     this.ticker();
     $("#legal").textContent = v === "stop" ? "Do not ship while tired. Buck is a cartoon and has never read your database." : "Offer void in production. Merge conflicts not included. Buck is a cartoon.";
     this.closeCard();
   }
-  tally(n = 0) { this.customers = Math.max(0, this.customers + n); this.count.replaceChildren(set.customers(this.customers, this.ep.facts.verdict === "stop")); }
+  /** An offer that ends in ten seconds, forever. */
+  countdown(t) {
+    const left = 9 - Math.floor(t % 10); if (left === this.left) return; this.left = left;
+    const again = left === 9 && t > 5, g = s("g", { transform: "translate(12 102)" }), inner = s("g", {}, s("rect", { width: 122, height: 40, fill: "#14082e", stroke: "#ffd400", "stroke-width": 3 }));
+    const say = (text, y, size, fill) => { const l = lettering(text, { size, width: 110, fill, edge: "none" }); l.setAttribute("transform", `translate(61 ${y})`); inner.append(l); };
+    say(again ? "Extended!" : "Offer ends in", 11, 10, "#fff"); say(`00:0${left}`, 27, 17, left < 4 ? "#ff5a4a" : "#ffd400"); g.append(inner); this.clock.replaceChildren(g);
+    if (again) this.boing(inner);
+  }
+  tally(n = 0) { this.customers = Math.max(0, this.customers + n); this.count.replaceChildren(set.customers(this.customers, this.tone === "stop")); }
   ticker() {
     const { commit: c, facts: f } = this.ep, box = $("#ticker");
     const bits = () => [h("b", {}, "CALL 555-0100 "), "(do not call) ", clean(c.repo, 60), " ", clean(c.shortSha, 12), " by ", clean(c.author, 40), ". ", h("b", {}, plural(f.filesChanged, "file"), " changed, ", plural(f.risks.length, "warning"), ". "), "Operators are asleep. "];
@@ -96,7 +116,7 @@ export class Show {
   // ---------- states ----------
   set(state) {
     this.state = state;
-    $("#screen").classList.toggle("off", state === "off");
+    $("#screen").classList.toggle("off", state === "off"); $(".tv").classList.toggle("lit", state === "play"); if (state !== "play") this.clock?.replaceChildren();
     $("#start").hidden = state !== "off"; $("#badge").hidden = state === "off";
     state === "play" ? this.roll?.play() : this.roll?.pause();
     this.osd();
@@ -105,7 +125,7 @@ export class Show {
   /** The set before it is switched on: a full picture, frozen, silent. */
   preview() {
     this.set("off");
-    const v = this.ep.facts.verdict;
+    const v = this.tone;
     this.buck.pose(v === "stop" ? "worry" : v === "calm" ? "bored" : "hype");
     if (v !== "stop" && v !== "calm") this.buck.pose("present");
     this.buck.talk(v === "calm" ? .05 : v === "stop" ? .3 : .8);
@@ -116,7 +136,7 @@ export class Show {
     this.buck.update(1, true);
     this.stick.replaceChildren();
   }
-  async play() {
+  async play({ intro = false } = {}) {
     if (!this.ep) return;
     this.stopAudio(); clearTimeout(this.timer); this.closeCard();
     if (this.hits >= HITS_TO_QUIET) this.hits = 0;
@@ -125,9 +145,70 @@ export class Show {
     this.set("play");
     this.captions = captionsFor(this.ep.pitch.lines, this.room());
     if (!this.muted) unlock();
-    sfx(this.ep.facts.verdict === "stop" ? "alarm" : "sting");
-    this.startClock(this.muted ? 0 : .75);
+    sfx(this.tone === "stop" ? "alarm" : "sting");
+    if (this.ep.hype) this.startClock();
+    else if (intro && this.intro && !this.muted) this.entrance();
+    else this.startClock(this.muted ? 0 : .75);
     this.go();
+  }
+
+  // ---------- the loud parts ----------
+  /** Recorded filler: { hype, intro }, each with lines and audio. */
+  stock(tapes) { this.tapes = tapes; this.intro = tapes?.intro; if (tapes?.intro) { this.introAudio = new Audio(tapes.intro.audio.url); this.introAudio.preload = "auto"; } }
+  /** The first thing anyone sees when the TV goes on. The pitch waits for it. */
+  entrance() {
+    const ms = this.intro.audio.duration * 1000;
+    this.interrupted = performance.now() + ms; this.captionNow = null;
+    this.introAudio.currentTime = 0; this.introAudio.play().catch(() => {}); sfx("horn");
+    this.caption("YOOOOOO! It's BUCK PUSHWELL! And I'm ALREADY yelling!");
+    this.buck.pose("wow"); this.shot("wide"); this.yell("Yoooooo!", "", 1000); this.confetti();
+    this.after = [setTimeout(() => { if (this.state === "play") { this.yell("Buck", "Pushwell!", 1900); this.buck.pose("slam"); this.shake(1.6); sfx("slam"); this.confetti(); } }, 1000)];
+  }
+  /** Letters as big as the screen. */
+  yell(big, small = "", ms = 1600) {
+    clearTimeout(this.shoutTimer); const g = s("g", { transform: "translate(320 212)" }), inner = s("g", { transform: null });
+    const top = lettering(big, { size: small ? 120 : 150, width: 560, fill: ["#fff", "#fff27a", "#ffc400"], edge: "#12083a", side: "#ff2f92", depth: 3, slant: .16 });
+    inner.append(s("path", { d: set.star(22, 330, 250), fill: "#e3120b", stroke: "#12083a", "stroke-width": 8, transform: "scale(1 .66)" }), s("path", { d: set.star(22, 330, 250), fill: "#ffd400", transform: "scale(.88 .57)" }), top);
+    if (small) { top.setAttribute("transform", "translate(0 -46)"); const low = lettering(small, { size: 96, width: 500, height: 130, rows: 2, fill: ["#fff", "#9ff3ff", "#2ee6ff"], edge: "#12083a", side: "#e3120b", depth: 3, slant: .16 }); low.setAttribute("transform", "translate(0 66)"); inner.append(low); }
+    g.append(inner); this.shout.replaceChildren(g);
+    if (!calmMotion()) inner.animate([{ transform: "scale(3) rotate(-14deg)", opacity: 0 }, { transform: "scale(.86) rotate(3deg)", opacity: 1, offset: .5 }, { transform: "scale(1.06) rotate(-3deg)", offset: .75 }, { transform: "scale(1) rotate(-2deg)" }], { duration: 380, easing: "ease-out", fill: "forwards" });
+    this.shoutTimer = setTimeout(() => this.shout.replaceChildren(), ms);
+  }
+  confetti(n = 46) {
+    if (calmMotion()) return;
+    const colours = ["#ff2f92", "#ffd400", "#2ee6ff", "#7dff4a", "#fff"], g = s("g");
+    for (let i = 0; i < n; i++) {
+      const x = 320 + (Math.random() - .5) * 120, bit = s("rect", { x: -5, y: -9, width: 10, height: 18, fill: colours[i % 5] }), dx = (Math.random() - .5) * 760, up = -120 - Math.random() * 240;
+      bit.animate([{ transform: `translate(${x}px, 250px)` }, { transform: `translate(${x + dx * .7}px, ${250 + up}px) rotate(${dx}deg)`, offset: .35, easing: "ease-in" }, { transform: `translate(${x + dx}px, 520px) rotate(${dx * 3}deg)` }], { duration: 1500 + Math.random() * 900, easing: "ease-out", fill: "both" });
+      g.append(bit);
+    }
+    this.gfx.append(g); setTimeout(() => g.remove(), 2500);
+  }
+  /** A visitor pressed Sell it: Buck starts shouting before anyone knows what the commit is. */
+  hypeStart() {
+    const tape = this.tapes?.hype; if (!tape) return false;
+    this.before = this.state;
+    this.load({ hype: true, commit: { repo: "Reading the real diff", shortSha: "", author: "somebody", title: "", sha: "0" }, audio: tape.audio, facts: { filesChanged: 0, additions: 0, deletions: 0, files: [], changes: [], risks: [], verdict: "look" }, pitch: { product: "Somebody pushed!", tagline: "Reading the real diff right now", price: "$?.??", oldPrice: "", lines: this.tapeLines([{ text: "The facts are on their way.", card: "One moment" }]) } });
+    this.play(); sfx("horn"); this.yell("Yoooooo!", "", 1100); this.confetti();
+    this.after = [setTimeout(() => { if (this.ep.hype && !this.named) this.yell("Somebody", "pushed!!!", 5000); }, 1000)]; this.named = false;
+    return true;
+  }
+  tapeLines(facts) { let i = 0; return this.tapes.hype.lines.map((l) => (l.mood === "fact" ? { ...l, ...facts[i++ % facts.length] } : l)); }
+  /** The diff has been read: now he knows who did it, and there is something true to show. */
+  hypeFacts({ commit, facts }) {
+    if (!this.ep?.hype || this.named) return; this.named = true; this.after?.forEach(clearTimeout);
+    const who = [...clean(commit.author, 60)].slice(0, 18).join("").trim() || "Somebody";
+    this.load({ ...this.ep, commit, facts, pitch: { ...this.ep.pitch, product: `${who} pushed!`, tagline: "The facts are in. The pitch is on its way.", lines: this.tapeLines(factLines({ commit, facts })) } }, true);
+    this.captionNow = null; this.roll?.play();
+    if (this.state !== "play") return;
+    this.yell("Yoooooo!", `${who} pushed!!!`, 2600); this.confetti(); this.shake(1.6); sfx("horn");
+    this.caption(this.shouted = `YOOOOOO! ${who.toUpperCase()} PUSHED!!!`); this.holdCaption = performance.now() + 1500;
+  }
+  /** Lets him finish the sentence before the real pitch cuts in. */
+  async hypeEnd() {
+    if (this.state !== "play" || !this.ep?.hype) return;
+    const l = this.ep.pitch.lines[Math.max(0, this.line)], left = l && !this.muted ? l.end - this.t : 0;
+    await wait(Math.min(4200, Math.max(0, left * 1000)));
   }
   startClock(delay = 0) {
     this.wall = performance.now() + delay * 1000 - this.t * 1000;
@@ -146,8 +227,8 @@ export class Show {
     a.preload = "auto";
     return a;
   }
-  stopAudio() { clearTimeout(this.audioTimer); if (this.audio) { this.audio.pause(); this.audio = null; } this.sound = false; }
-  hush() { clearTimeout(this.audioTimer); this.audio?.pause(); this.sound = false; }
+  stopAudio() { clearTimeout(this.audioTimer); this.after?.forEach(clearTimeout); this.introAudio?.pause(); if (this.audio) { this.audio.pause(); this.audio = null; } this.sound = false; }
+  hush() { clearTimeout(this.audioTimer); this.audio?.pause(); this.introAudio?.pause(); this.sound = false; }
 
   setMuted(m) {
     this.muted = m;
@@ -198,12 +279,16 @@ export class Show {
     if (this.sound && a && !a.paused && !a.ended) { this.t = a.currentTime; this.wall = now - this.t * 1000; }
     else this.t = Math.max(0, (now - this.wall) / 1000);
     const t = this.t, lines = this.ep.pitch.lines ?? [];
-    if (t >= this.length) return this.finish();
+    if (this.tone !== "calm") this.countdown(t);
+    if (t >= this.length || (this.ep.hype && t >= this.ep.audio.duration - .15)) {
+      if (!this.ep.hype) return this.finish();
+      this.t = lines[LOOP_FROM].start; this.line = LOOP_FROM - 1; this.captionNow = null; this.beatAt = 0; this.audio?.pause(); return this.startClock();
+    }
 
     const i = lines.findLastIndex((l) => t >= l.start);
     if (i !== this.line && i >= 0) { this.line = i; this.beat = 0; this.beatAt = 0; if (!i) this.begged = 0; this.onLine(i, lines[i]); }
     const cap = this.captions.findLast((c) => t >= c.start);
-    if (cap && cap !== this.captionNow) { this.captionNow = cap; this.caption(cap.text); }
+    if (cap && cap !== this.captionNow && !(now < this.holdCaption)) { this.captionNow = cap; this.caption(cap.text); }
 
     // mouth: the recorded loudness, or a made-up murmur if there is no recording
     const env = this.ep.audio?.envelope, l = lines[i], talking = l && t < l.end;
@@ -213,7 +298,8 @@ export class Show {
     this.act(t, l);
   }
   onLine(i, l) {
-    const first = i === 0, stop = this.ep.facts.verdict === "stop", calm = this.ep.facts.verdict === "calm";
+    if (l.mood === "fact") { this.stick.replaceChildren(); sfx("till"); if (!this.muted) { this.buck.card(clean(l.card, 40), "Real fact"); this.buck.pose("card"); this.shot("card"); } return; }
+    const first = i === 0, stop = this.tone === "stop", calm = this.tone === "calm";
     const text = set.stickerLines(this.ep)[i % 6];
     this.stick.replaceChildren();
     if (l.mood !== "whisper" && l.mood !== "legal") {
@@ -229,9 +315,10 @@ export class Show {
   boing(el) { if (el && !calmMotion()) el.animate([{ transform: "scale(.2)" }, { transform: "scale(1.22)", offset: .55 }, { transform: "scale(.93)", offset: .78 }, { transform: "scale(1)" }], { duration: 420, easing: "ease-out" }); }
 
   act(t, l) { // a new pose, and maybe a new camera, every couple of seconds
+    if (l?.mood === "fact" && !this.muted) { this.beatAt = l.end; return; }
     if (t < (this.beatAt ?? 0)) return;
     this.beatAt = t + (this.muted ? 2.5 : 1.75);
-    const v = this.ep.facts.verdict, mood = l?.mood ?? "normal", n = this.beat++, seed = Math.max(0, this.line) + n;
+    const v = this.tone, mood = l?.mood ?? "normal", n = this.beat++, seed = Math.max(0, this.line) + n;
     if (this.muted && (n % 2 === 0 || this.begged > 3)) return this.beg();
     const list = (BEATS[v] ?? BEATS.look)[mood] ?? BEATS.look.normal, pose = list[seed % list.length];
     this.buck.pose(pose);
@@ -270,7 +357,7 @@ export class Show {
     this.idleSince = performance.now();
     this.idleTick();
   }
-  rest() { this.buck.pose(this.ep.facts.verdict === "stop" ? "worry" : "rest"); this.buck.talk(0); this.shot("wide"); this.go(700); }
+  rest() { this.buck.pose(this.tone === "stop" ? "worry" : "rest"); this.buck.talk(0); this.shot("wide"); this.go(700); }
   idleTick() { // one small thing every few seconds, then nothing at all
     clearTimeout(this.timer);
     if (this.state !== "idle" || document.hidden || calmMotion() || performance.now() - this.idleSince > 120000) return;
@@ -359,16 +446,10 @@ export class Show {
   wigPicture() { const w = this.buck.n.wig.cloneNode(true); w.setAttribute("transform", "rotate(-14 0 -150)"); w.setAttribute("display", "inline"); return s("svg", { viewBox: "-120 -262 240 200", class: "lostwig", "aria-hidden": "true" }, w); }
   card(kind, nodes) { this.cardEl.className = `card ${kind}`; this.cardEl.replaceChildren(...nodes); this.cardEl.hidden = false; }
   closeCard() { this.cardEl.hidden = true; this.cardEl.replaceChildren(); }
-  /** Commercial break while a visitor's commit is being worked on. */
-  breakCard(steps, now, note) {
-    if (this.state !== "break") { this.before = this.state; this.hush(); this.set("break"); }
-    this.card("break", [title("Commercial break", { size: 40, rows: 1 }), h("div", { class: "duo" }, h("ol", { class: "steps" }, steps.map((t, i) => h("li", { class: i < now ? "done" : i === now ? "now" : null }, t))), this.portrait("card", "BRB"))]);
-    this.caption(note);
-  }
   endBreak() { // failed: back to whatever was on
-    this.closeCard();
+    this.closeCard(); this.stopAudio(); this.shout?.replaceChildren();
     if (this.before === "off") return this.preview();
-    this.set("idle"); this.caption("We are back. Sorry about that."); this.rest(); this.idleSince = performance.now(); this.idleTick();
+    this.set("idle"); this.caption("False alarm, folks! I yelled for NOTHING! And I'd do it again!"); this.rest(); this.idleSince = performance.now(); this.idleTick();
   }
   async newsFlash(ep) {
     this.hush(); this.set("break"); sfx("alarm");

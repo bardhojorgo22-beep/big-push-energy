@@ -32,6 +32,7 @@ export class Studio {
     this.config = { watch: [], slackChannel: null, tvUrl: null, ...this.config };
     this.seen = await read(path.join(this.data, "seen.json"), {});
     this.sampleList = await read(path.join(this.samplesDir, "index.json"), []);
+    this.sampleCommits = (await Promise.all(this.sampleList.map(({ id }) => read(path.join(this.samplesDir, `${id}.json`))))).filter((e) => e?.commit).map((e) => ({ id: e.id, commit: e.commit }));
     this.index = [];
     for (const f of await fs.readdir(path.join(this.data, "episodes"))) { const e = await read(path.join(this.data, "episodes", f)); if (e?.id) this.index.push(this.#card(e)); }
     this.index.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
@@ -65,20 +66,32 @@ export class Studio {
     if (!this.live) return { code: 503, error: "Live pitches are off right now. The reruns still work!" };
     let target; try { target = this.parts.github.parseCommitUrl(link); } catch (e) { return { code: 400, error: e.message }; }
     const key = `${target.owner}/${target.repo}@${target.sha}`.toLowerCase();
+    const broke = this.meter?.spent() >= this.meter?.visitorCap;
     const known = [...this.jobs.values()].find((j) => j.key === key && !j.private && j.state !== "failed") ?? this.#aired(target);
     if (known) return { job: known.id };
+    if (broke) return { code: 503, error: "Buck has shouted his way through the whole budget: this demo runs on one dollar. The sample channels still work!" };
     if (this.waiting.length >= MAX_WAITING) return { code: 429, error: "All our operators are busy! Try again in a minute." };
     const no = take(); if (no) return { code: 429, error: no };
     return { job: this.#queue({ key, refund, source: "visitor", fetch: () => this.parts.github.readPublicCommit(link) }).id };
   }
   /** the same commit twice costs nothing: hand back the pitch that was already made */
   #aired({ owner, repo, sha }) {
-    const e = this.index.find((x) => !x.private && x.commit.repo.toLowerCase() === `${owner}/${repo}`.toLowerCase() && x.commit.sha.startsWith(sha.toLowerCase()));
+    const e = [...this.index, ...(this.sampleCommits ?? [])].find((x) => !x.private && x.commit.repo.toLowerCase() === `${owner}/${repo}`.toLowerCase() && x.commit.sha.startsWith(sha.toLowerCase()));
     if (!e) return null; const j = { id: newId(), key: "", state: "done", episodeId: e.id }; this.#remember(j); return j;
   }
   #remember(j) { this.jobs.set(j.id, j); if (this.jobs.size > 300) this.jobs.delete(this.jobs.keys().next().value); }
 
-  #queue(j) { j.id = newId(); j.state = "queued"; j.done = new Promise((r) => { j.finish = r; }); this.#remember(j); this.waiting.push(j); this.#work(); return j; }
+  #queue(j) {
+    j.id = newId(); j.state = "queued"; j.done = new Promise((r) => { j.finish = r; }); this.#remember(j); this.waiting.push(j);
+    // the diff is read at once, even with a line at the counter: who pushed and what changed shouldn't wait for the jokes
+    j.reading = (async () => { const a = this.parts.analyze(await j.fetch()); j.preview = { commit: a.commit, facts: a.facts }; return a; })();
+    j.reading.catch((e) => { const i = this.waiting.indexOf(j); if (i >= 0) { this.waiting.splice(i, 1); this.#fail(j, e); j.finish(); } });
+    this.#work(); return j;
+  }
+  #fail(j, e) {
+    j.refund?.(); j.state = "failed"; j.error = e.friendly ? e.message : "Something fell off the set. Try another commit.";
+    if (!e.friendly) console.error("episode:", e.message);
+  }
 
   async #work() {
     if (this.working) return; this.working = true;
@@ -87,8 +100,9 @@ export class Studio {
 
   async #make(j) {
     try {
-      j.state = "reading"; const raw = await j.fetch(); const a = this.parts.analyze(raw);
-      j.preview = { commit: a.commit, facts: a.facts }; j.state = "writing"; const pitch = await this.parts.writePitch(a);
+      j.state = "reading"; const a = await j.reading;
+      j.state = "writing"; const thrifty = this.meter?.spent() >= this.meter?.modelCap; // almost out of money: the facts still go out, with a ready-made joke
+      const pitch = await this.parts.writePitch(a, thrifty ? { askModel: async () => { throw new Error("saving the last cents"); } } : {});
       await this.parts.restWriter(); j.state = "voicing"; const id = newId(); let audio = null;
       try {
         const v = await this.parts.speak(pitch.lines, path.join(this.data, "audio", `${id}.wav`));
@@ -99,10 +113,7 @@ export class Studio {
       this.index.unshift(this.#card(ep)); await this.#tidy();
       j.episodeId = id; j.state = "done"; j.episode = ep;
       if (!ep.private) this.onEpisode(ep);
-    } catch (e) {
-      j.refund?.(); j.state = "failed"; j.error = e.friendly ? e.message : "Something fell off the set. Try another commit.";
-      if (!e.friendly) console.error("episode:", e.message);
-    }
+    } catch (e) { this.#fail(j, e); }
   }
 
   async #tidy() {
