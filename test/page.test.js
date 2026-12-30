@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { clean, fileUrl, githubUrl } from "../public/js/dom.js";
-import { captionsFor, headPart } from "../public/js/show.js";
+import { Show, captionsFor, headPart } from "../public/js/show.js";
 import { splitPrice, mainKind } from "../public/js/set.js";
 import { balance, drawable } from "../public/js/letters.js";
 
@@ -29,6 +29,33 @@ test("captions stay inside their line, in order, and lose no words", () => {
   assert.equal(caps.filter((c) => c.start < 4.999).map((c) => c.text).join(" "), lines[0].text);
   assert.ok(caps.every((c, i) => c.end > c.start && c.text.length <= 40 && (!i || c.start >= caps[i - 1].end - 1e-6)));
   assert.ok(Math.abs(caps.at(-1).end - 8) < 1e-6);
+});
+test("captions end at a pause, not on a small word, and leave no short word alone", () => {
+  const small = /(?:^|\s)(?:the|an?|this|my|your|his|her|its|our|their|of|to|in|on|at|by|for|from|with|into|and|or|but|if|as|is|are|was)$/i;
+  for (const name of ["login", "cleanup", "redis", "typo", "retry"]) {
+    const { lines } = JSON.parse(readFileSync(new URL(`../samples/${name}.json`, import.meta.url), "utf8")).pitch;
+    for (const l of lines) for (const max of [34, 40, 46, 52, 58, 66, 74, 90]) {
+      const caps = captionsFor([l], max), text = caps.map((c) => c.text), sum = text.join("").length, why = `${max}: ${text.join(" / ")}`;
+      assert.equal(text.join(" "), clean(l.text, 400));
+      assert.ok(text.every((x) => x.length <= max), why);
+      assert.ok(Math.abs(caps[0].start - l.start) < 1e-6 && Math.abs(caps.at(-1).end - l.end) < 1e-6);
+      for (const c of caps) assert.ok(Math.abs((c.end - c.start) / (l.end - l.start) - c.text.length / sum) < 1e-6);
+      for (const x of text.slice(0, -1)) assert.doesNotMatch(x, small, why);
+      if (text.length > 1) assert.ok(/ /.test(text.at(-1)) || text.at(-1).length > 9, why);
+    }
+  }
+  const cut = (text, max) => captionsFor([{ text, start: 0, end: 4 }], max).map((c) => c.text);
+  assert.deepEqual(cut("It fixes the crash. Nobody has to call the bank again!", 40), ["It fixes the crash.", "Nobody has to call the bank again!"]);
+  assert.deepEqual(cut("", 40), []);
+  assert.deepEqual(cut("of the and to with a in of the and to with a in", 34).join(" "), "of the and to with a in of the and to with a in");
+});
+test("Buck has a new complaint for every hit, also after he comes back", () => {
+  const seen = [], show = { hits: 0, ouch: 0, buck: { wig: { on: true }, flinch() {}, wigOff() {} }, complain: (text) => seen.push(text), goDown() { this.hits = 0; } };
+  for (let i = 0; i < 24; i++) Show.prototype.onHit.call(show, "body", 1);
+  assert.equal(seen.length, 20);
+  assert.equal(new Set(seen.slice(0, 10)).size, 10);
+  assert.deepEqual(seen.slice(10), seen.slice(0, 10));
+  assert.ok(seen.every((x) => x.length <= 52), "fits the caption display");
 });
 test("the billboard can only be hit once the hair is gone", () => {
   assert.equal(headPart(0, -200, true), "wig");
