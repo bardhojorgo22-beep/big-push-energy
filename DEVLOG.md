@@ -180,6 +180,6 @@ model: awake after 12.9 s, read 1124 tokens at 124/s, wrote 186 at 9.2/s, 42.1 s
 
 Shrinking the model's memory first (`--no-repack`, 4.8 to 3.1 GiB) didn't help, because it was still mapped. Also found on the way: an update never restarted the server, so the old code kept answering. `/healthz` now says which commit is running, and the deploy script checks it.
 
-### 30 December, 03:15: eight screens at once
+### 30 December, 03:00: eight screens at once
 
 Opening the page in eight window sizes at the same time gave a dead blue TV: `429 Too Many Requests`, from our own limiter. One page is 17 files and a visitor waiting for a pitch asks once a second, so three people in one office would have locked each other out. Page files now have their own, much larger allowance, and a waiting page tries again instead of giving up. The same test showed channel buttons crushed together on short laptop screens and a TV taller than a phone held sideways. Both fixed.
