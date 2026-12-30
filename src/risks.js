@@ -472,6 +472,12 @@ function sizeRisk(files, add) {
 
 const AUTH_PATH = /(^|[/_.-])(auth|authn|authz|oauth2?|login|sessions?|permissions?|jwt|csrf|passwords?|acl|rbac|policies|policy)([/_.-]|$)/i;
 
+/** The first added line that isn't an import, to point at. */
+const firstReal = (f) => { const l = f.hunks.flatMap((h) => h.lines).find((x) => x.t === '+' && x.code.trim() && !/^\s*(import|from|use|using|require)\b/.test(x.code)); return { line: l?.n ?? null, raw: l?.text ?? f.path }; };
+/** Whole words in the path only: "recharge" and "checkout" (git) are not about money. */
+const MONEY = new Set(['payment', 'payments', 'billing', 'invoice', 'invoices', 'invoicing', 'refund', 'refunds', 'payout', 'payouts', 'paypal', 'stripe']);
+const handlesMoney = (p) => { const w = p.replace(/\.[^./]+$/, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z]+/); return w.some((x, i) => MONEY.has(x) || (x === 'charge' && w[i + 1] === 'card')); };
+
 // data.files must already have .kind, .lang and annotated lines (analyze() does this).
 export function findRisks(data, { deadline = Infinity } = {}) {
   const found = new Map();
@@ -530,7 +536,10 @@ export function findRisks(data, { deadline = Infinity } = {}) {
     }
     const logic = f.hunks.some((h) => h.lines.some((l) => l.t !== ' ' && /\b(?:if|verify|compare|allow|deny|expire|match|panic|raise|throw)\b|[=!]==?/.test(l.bare)));
     if (f.kind === 'code' && f.status === 'modified' && isCodeLang(f.lang) && AUTH_PATH.test(f.path.replace(/\.[^.]+$/, '')) && logic) {
-      add({ id: 'auth-touched', level: 'low', items: [baseName(f.path)], title: (n) => `Login or permission code changes in ${list(n)}`, why: 'A small mistake here lets the wrong people in.', check: 'Get a second pair of eyes, and test with a user who should be refused.', file: f, ...(() => { const l = f.hunks.flatMap((h) => h.lines).find((x) => x.t === '+' && x.code.trim() && !/^\s*(import|from|use|using|require)\b/.test(x.code)); return { line: l?.n ?? null, raw: l?.text ?? f.path }; })() });
+      add({ id: 'auth-touched', level: 'low', items: [baseName(f.path)], title: (n) => `Login or permission code changes in ${list(n)}`, why: 'A small mistake here lets the wrong people in.', check: 'Get a second pair of eyes, and test with a user who should be refused.', file: f, ...firstReal(f) });
+    }
+    if (f.kind === 'code' && f.status === 'modified' && isCodeLang(f.lang) && handlesMoney(f.path) && logic) {
+      add({ id: 'money-touched', level: f.additions + f.deletions >= 30 ? 'medium' : 'low', items: [baseName(f.path)], title: (n) => `Payment code changes in ${list(n)}`, why: 'A mistake here charges the wrong amount, charges twice, or not at all.', check: 'Try it in the payment provider\'s test mode, also with a retry and a refused card.', file: f, ...firstReal(f) });
     }
   }
   if (!late()) { testRisks(files, add); dependencyRisks(files, add); valueRisks(files, add); sizeRisk(files, add); }
@@ -538,6 +547,7 @@ export function findRisks(data, { deadline = Infinity } = {}) {
   const ids = new Set([...found.values()].map((r) => r.id));
   // Say a thing once: the strong finding replaces the vague one.
   if ([...ids].some((i) => i !== 'auth-touched' && /^(auth|login)-/.test(i))) for (const [k, r] of found) if (r.id === 'auth-touched') found.delete(k);
+  if (ids.has('money-changed')) for (const [k, r] of found) if (r.id === 'money-touched') found.delete(k);
   if (ids.has('ci-untrusted')) for (const [k, r] of found) if (r.id === 'ci-pr-target') found.delete(k);
 
   return [...found.values()]

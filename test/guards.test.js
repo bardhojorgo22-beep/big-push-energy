@@ -98,3 +98,11 @@ test("a commit that got the ready-made joke gets one more try, and a good pitch 
     const r = await y.s.request(link, { take: () => "no turns", refund() {} }); assert.equal(y.s.job(r.job).episodeId, b);
   } finally { await y.end(); }
 });
+test("when a line is refused, Buck doesn't tell the same fact twice", async () => {
+  const a = (changes) => ({ commit: { repo: "o/r", sha: "a".repeat(40), title: "t" }, facts: { ...facts, filesChanged: 3, additions: 40, deletions: 9, changes }, forModel: "Adds function #worthAnotherGo() in studio.js" });
+  const said = { before: "x", after: "y", product: "The Second Chancer", tagline: "Try, try again!", hook: "Did your joke fall flat?!", reveal: "Meet the Second Chancer! It gives a joke another go!", demo: "It added a function called worthAnotherGo to the show!", but_wait: "But wait, there's more! It is 45 times quicker!", offer: "Yours for a hug!" };
+  const askModel = async (_, schema) => schema.properties.hook.type === "object" ? Object.fromEntries(Object.keys(schema.properties).map((k) => [k, { claim: "c", verdict: "true" }])) : said;
+  const line = async (changes) => (await writePitch(a(changes), { askModel })).lines[3].text;
+  const go = "Adds function #worthAnotherGo() in studio.js";
+  assert.match(await line(["Deletes 4 files (33 lines)", go]), /deletes 4 files/); assert.match(await line([go, go]), /That's all of it/);
+});

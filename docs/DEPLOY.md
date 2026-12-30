@@ -25,7 +25,7 @@ scripts/deploy.sh up      # stops at the first problem; run it again to continue
 ## Money
 | Guard | Stops |
 | - | - |
-| 30 visitor pitches in total, 8 a day | the model for visitors |
+| 45 visitor pitches in total, 12 a day | the model for visitors |
 | Our meter at $0.60 | visitor pitches; reruns and facts go on |
 | Fly's limit of $0.45 a calendar month | the whole Sprite |
 

@@ -113,20 +113,26 @@ const bare = (s) => clip(String(s ?? "").replace(/\s*\((?:[^()]|\(\))*\)\s*$/, "
 const it = (s) => (/^(?!This|Docs|Class)[A-Z][a-z]+s /.test(s) ? `It ${s[0].toLowerCase()}${s.slice(1)}` : s);
 const KIND = { docs: "words", test: "tests", deps: "parts", config: "settings", ci: "robots", migration: "tables", asset: "pictures", lock: "parts", generated: "machine-made code", code: "code" };
 
+/** What changed, as far as it can be said aloud. */
+const sayable = (facts, danger) => facts.changes.filter((x) => !/`|[{}\\]/.test(x) && bare(x).length <= 104).map(bare).filter((x) => !danger || x !== bare(danger.title));
+const LOOK = ["Look at this!", "Feast your eyes!", "Watch closely, folks!", "Get a load of THIS!", "Camera two, zoom in!"];
+const WARM = ["Fresh off the keyboard, folks, and still WARM!", "I have been awake for NINE days and I LOVE it!", "My own mother bought two!", "Please, I have forty more in the garage!", "The studio told me to calm down. NO!"];
+
 /** Used when the model is missing, too slow or wrong: always true, a little less funny. */
 export function template({ commit, facts }) {
   const s = commit.sha, main = facts.files[0]?.kind ?? "code", thing = KIND[main] ?? "code", be = /s$/.test(thing) ? "Are" : "Is", danger = facts.verdict === "stop" ? facts.risks.find((r) => r.level === "high") : null;
   // said aloud, so no raw code: "`float x = a / (float)...`" is not a sales line
-  const c = facts.changes.filter((x) => !/`|[{}\\]/.test(x) && bare(x).length <= 104).map(bare).filter((x) => !danger || x !== bare(danger.title));
+  const c = sayable(facts, danger);
   const n = facts.additions + facts.deletions, small = n <= 6;
   return {
     product: pick(small ? ["The Itty-Bitty Fix", "The Pocket Patch", "The Mini Mender"] : ["The Commit-O-Matic", "The Push Master Deluxe", "The Diff Wizard", "The Code Slapper"], s),
     tagline: pick(["It slices, it dices, it merges!", "Push it real loud!", "As seen on main!"], s + "t"),
-    hook: pick([`Are you STILL living with yesterday's ${thing}?!`, `${be} your ${thing} looking tired, sad and out of date?!`, `Has this ever happened to YOUR ${thing}?!`], s + "h"),
+    hook: pick([`Are you STILL living with yesterday's ${thing}?!`, `${be} your ${thing} looking tired, sad and out of date?!`, `Has this ever happened to YOUR ${thing}?!`,
+      `Do your ${thing} just SIT there, like a wet sandwich?!`.replace(/^Do your (code|machine-made code)/, "Does your $1"), `When did you last HUG your ${thing}?!`, `Is it three in the morning, and are you thinking about ${thing} AGAIN?!`, `Who ELSE wants brand new ${thing}?!`, "Are you awake?! GOOD! Because somebody pushed!", "Is there an empty space in your life, shaped EXACTLY like a commit?!"], s + "h"),
     reveal: small ? "Introducing the tiniest upgrade on television! Blink and you'll miss it!" : `Introducing a brand new push, with ${facts.additions} lines added and ${facts.deletions} thrown OUT!`,
-    demo: c[0] ? `Look at this! ${it(c[0])}!` : `Look at this! ${facts.filesChanged} ${facts.filesChanged === 1 ? "file" : "files"}, freshly changed!`,
+    demo: c[0] ? `${pick(LOOK, s + "d")} ${it(c[0])}!` : `${pick(LOOK, s + "d")} ${facts.filesChanged} ${facts.filesChanged === 1 ? "file" : "files"}, freshly changed!`,
     but_wait: c[1] ? `But wait, there's more! ${it(c[1])}!` : facts.changes.length > 1 ? `But wait, there's more! ${facts.filesChanged === 1 ? "One file" : `${facts.filesChanged} files`}, ${facts.additions} new ${facts.additions === 1 ? "line" : "lines"}! It's all in the fine print, and I can't touch it!` : `But wait, there's more! Actually, no. That's all of it. Isn't it beautiful?`,
-    offer: pick(["Yours for four easy payments of one code review!", "Only zero dollars, plus shipping, handling and technical debt!", "Order now and we'll throw in a second commit, absolutely free!"], s + "o"),
+    offer: pick(["Yours for four easy payments of one code review!", "Only zero dollars, plus shipping, handling and technical debt!", "Order now and we'll throw in a second commit, absolutely free!", "Yours for one handshake and a signed code review!", "Call now! Operators are standing by, and one of them is my cousin!", "Free today! Tomorrow, ALSO free, but I'll be crying!", "Trade in any old commit, in any condition, even the ones from Fridays!", "Pay nothing until the next stand-up meeting!"], s + "o"),
   };
 }
 
@@ -164,10 +170,15 @@ export async function writePitch(analyzed, { askModel = ask, log = () => {}, bud
     for (const k of ["product", "tagline"]) if (!best.problems[k]) p[k] = tidy(best.p[k]);
     for (const k of MODEL_LINES) {
       const from = !best.problems[k] ? best : k === "reveal" ? null : read.find((x) => !x.problems[k]);
-      if (from) { p[k] = tidy(from.p[k]); kept++; } else if (k === "reveal") p[k] = `Introducing ${/^the /i.test(p.product) ? "" : "the "}${p.product}! Fresh off the keyboard, folks, and still WARM!`;
+      if (from) { p[k] = tidy(from.p[k]); kept++; } else if (k === "reveal") p[k] = `Introducing ${/^the /i.test(p.product) ? "" : "the "}${p.product}! ${pick(WARM, commit.sha + "w")}`;
     }
   }
   const danger = facts.verdict === "stop" ? facts.risks.find((r) => r.level === "high") : null;
+  if (!danger && kept && p.but_wait === safe.but_wait) { // the model's own lines may already have told this one
+    const told = `${p.hook} ${p.reveal} ${p.demo}`.toLowerCase(), names = (x) => (x.match(/[\w#.-]*[a-z][A-Z]\w*|\w+\.\w+/g) ?? []).map((w) => w.replace("#", "").toLowerCase());
+    const fresh = sayable(facts, null).find((x) => !names(x).some((w) => told.includes(w)));
+    if (fresh) p.but_wait = `But wait, there's more! ${it(fresh)}!`; else if (names(p.but_wait).some((w) => told.includes(w))) p.but_wait = "But wait, there's more! Actually, no. That's all of it. Isn't it beautiful?";
+  }
   if (danger) p.but_wait = `But wait, there's a catch! ${it(bare(danger.title))}!`;
   const lines = [
     { text: p.hook, mood: "yell" }, { text: p.reveal, mood: "yell" }, { text: p.demo, mood: "normal" },
