@@ -57,3 +57,14 @@ test('always says something, five sentences at most', () => {
     assert.ok(c.length >= 1 && c.length <= 5 && c.every((x) => x.length > 8), JSON.stringify(c));
   }
 });
+test('half statements, lone names and bare tags are not news; settings and versions are', () => {
+  const said = (l, path = 'src/a.js') => says([[path, l]]).join(' | ');
+  for (const l of ['+const literal =', '+  value,', '+SplitButtonGroup', '-</div>\n+</Panel>']) assert.doesNotMatch(said(` go();\n${l}\n stop();`), /`(const literal =|value|SplitButtonGroup|<\/div>)`/, l);
+  assert.match(said(' A=1\n-SHOP_KEY=\n B=2', '.env.example'), /SHOP_KEY=/);
+});
+test('a translation update names the languages, and keeps other news and English texts', () => {
+  const w = '-  "a": "x",\n+  "a": "y",', some = [['locales/sv.json', w], ['locales/pt-BR/app.json', w], ['config/locales/devise.nl.yml', '-  a: x\n+  a: y']];
+  assert.deepEqual(says(some), ['Updates the translations for 3 languages: Swedish, Brazilian Portuguese and Dutch']);
+  const more = says([...some, ['src/pay.js', '+export function retry() {\n+  go();\n+}']]); assert.match(more[0], /3 languages/); assert.match(more[1], /retry/);
+  for (const files of [some.slice(0, 2), [['src/lang/go.js', w], ['src/lang/js.js', w], ['src/lang/py.js', w]], [['locales/en.json', w]]]) assert.doesNotMatch(says(files).join(), /translations for/);
+});
