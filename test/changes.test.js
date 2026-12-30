@@ -34,6 +34,18 @@ const SAY = [
 ];
 for (const [what, files, want] of SAY) test(`says: ${what}`, () => assert.equal(says(files)[0], want));
 
+test('an error with quotes inside is told whole', () => {
+  const s = says([['src/A.php', ' function check($file, $part) {\n+    throw new DeployException("{$file} has \\"{$part}\\", which cannot be checked.");\n }']]).join('\n');
+  assert.match(s, /Adds the error "\{\$file\} has '\{\$part\}', which cannot be checked\."/);
+});
+
+test('a parameter that only became the last one is not a change', () => {
+  const params = (a, b) => says([['src/Metadata.java', ` public class Metadata {\n     public Metadata(final Topology topology,\n-${a}\n+${b}\n         this.topology = topology;\n-        this.log = logContext.logger(getClass());\n     }\n }`]]).join('\n');
+  const pad = ' '.repeat(20);
+  assert.doesNotMatch(params(`${pad}final HostInfo host,\n-${pad}final LogContext logContext) {`, `${pad}final HostInfo host) {`), /becomes/);
+  assert.match(says([['src/a.py', ' def stop(self):\n-    x = self.close\n+    x = self.close()']]).join('\n'), /becomes/);
+});
+
 test('brief: author note, no filler, no secrets, small', () => {
   const r = run([['src/pay/utils.js', ' function pay(a) {\n-  go(a);\n+  await go(a, 3);\n+  log(a);\n }'], ['test/pay.test.js', "+test('pays twice', () => {});"]],
     `Retry payments\n\n## Why\nThe bank drops **one in fifty** calls, see [the ticket](https://x.test/1).\nWe now try 3 times with ${fake.github}.\n\nCloses #12\n\nSigned-off-by: A <a@b.c>\nCo-authored-by: B <b@b.c>`);

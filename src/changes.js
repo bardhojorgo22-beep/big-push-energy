@@ -342,7 +342,9 @@ function conditionOf(code) {
   if (s[0] === '(' && !s.includes(')')) s = s.slice(1);
   return s.trim() || null;
 }
-const ERR = /(?:throw\s+new\s+[\w.]+|raise\s+[\w.]+|new\s+[\w.]*(?:Error|Exception)|errors\.New|fmt\.Errorf|panic!?|bail!|anyhow!|abort|jv_string|error|assert\w*\([^"'`]{0,80}(?:'.'[^"'`]{0,40})?,)\s*\(?\s*(?:\w+\(|\d+\s*,\s*)?\s*f?(["'`])(.{8,160}?)\1/;
+const ERR = /(?:throw\s+new\s+[\w.]+|raise\s+[\w.]+|new\s+[\w.]*(?:Error|Exception)|errors\.New|fmt\.Errorf|panic!?|bail!|anyhow!|abort|jv_string|error|assert\w*\([^"'`]{0,80}(?:'.'[^"'`]{0,40})?,)\s*\(?\s*(?:\w+\(|\d+\s*,\s*)?\s*f?(["'`])((?:\\.|(?!\1)[^\\]){8,160})\1/;
+// A line without what only ends it: a comma, a bracket, or the ")" that closes a list begun on an earlier line.
+const endless = (s) => { let t = squash(s).replace(/[;,{\s]+$/, ''); while (t.endsWith(')') && t.split(')').length > t.split('(').length) t = t.slice(0, -1).replace(/[;,{\s]+$/, ''); return t; };
 // Text people read, such as help output or messages: only words inside quotes changed.
 function textSentences(files, put) {
   const valued = new Set(valueChanges(files).map((v) => v.raw));
@@ -397,11 +399,11 @@ function bodySentences(files, put, small) {
         const c = conditionOf(l.code);
         if (c && !paired.has(l) && !/^\w*err(or)?\s*!==?\s*(nil|null|undefined)$|:=/i.test(c) && c.length > 4 && c.length < 140 && !/[{(,&|]$/.test(c)) put(64 - less, 'check', `Adds a check${where}: ${tick(c, 110)}`, `${owner?.name || ''} ${c}`);
         const e = ERR.exec(l.code);
-        if (e && !h.lines.some((x) => x.t === '-' && x.code.includes(e[2]))) put(67 - less, 'error', `Adds the error ${quote(e[2], 80)}${where}`, `${owner?.name || ''} ${e[2]}`);
+        if (e && !h.lines.some((x) => x.t === '-' && x.code.includes(e[2]))) put(67 - less, 'error', `Adds the error ${quote(e[2].replace(/\\(["'`])/g, '$1'), 80)}${where}`, `${owner?.name || ''} ${e[2]}`);
       });
       if (!small) continue;
       for (const [o, w] of pairs) {
-        if (!o.code?.trim() || !w.code?.trim() || valued.has(w.text) || (o.bare === w.bare && isCodeLang(f.lang) && /\s/.test(wordFix(o.text, w.text)?.[1] || '')) || squash(o.code).replace(/[;,{]+$/, '') === squash(w.code).replace(/[;,{]+$/, '') || symbolOf(w.code, f.lang) || /^\s*(import|from|use|using|#include|require)\b/.test(w.code)) continue;
+        if (!o.code?.trim() || !w.code?.trim() || valued.has(w.text) || (o.bare === w.bare && isCodeLang(f.lang) && /\s/.test(wordFix(o.text, w.text)?.[1] || '')) || endless(o.code) === endless(w.code) || symbolOf(w.code, f.lang) || /^\s*(import|from|use|using|#include|require)\b/.test(w.code)) continue;
         if (tag(o.code) || tag(w.code)) continue;
         const i = h.lines.indexOf(w);
         const owner = ownerOf(h, i, f.lang);
