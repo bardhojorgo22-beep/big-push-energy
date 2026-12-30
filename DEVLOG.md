@@ -200,3 +200,12 @@ gitlabhq/gitlabhq d7b9a61 [look] Add latest changes from gitlab-org/gitlab@maste
 ```
 
 Buck also got more stock lines for when the fact check refuses his own (65 hooks instead of 30), and no longer tells the same fact twice in one show.
+
+### 30 December, 05:00: less noise in "What changed"
+
+Reading the same 54 commits again, some lines said nothing: "Adds `const literal =`", "`</div>` becomes `</SplitButtonGroup>`". Half statements, lone names and bare tags are now skipped. Translation updates used to quote forty foreign words. Now:
+
+```
+nextcloud/server 744ddb1 84 files
+   - Updates the translations for 4 languages: Swedish, Catalan, Dutch and Chinese (Taiwan)
+```

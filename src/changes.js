@@ -27,6 +27,9 @@ function join(items, max = 3) {
 const tick = (s, max = 70) => `\`${clean(s, max).replace(/`/g, "'")}\``;
 const quote = (s, max = 60) => `"${clean(s, max).replace(/"/g, "'")}"`;
 const call = (s) => { const v = clean(s.name.replace(/^self\./, ''), 50); return s.type === 'function' ? `${v}()` : v; };
+/** Half a statement (`const literal =`), a lone name (`value`) or a bare tag (`</div>`) tells a reader nothing. */
+const tag = (s) => /^<\/?[\w.:-]*\s*\/?>?$/.test(s.trim());
+const scrap = (s) => { const v = s.trim().replace(/[;,]+$/, ''); return tag(v) || /\s(?:[=+*/?:&|<-]|&&|\|\||and|or|in|of)$|^\w+:$/.test(v) || /^[A-Za-z_$][\w$]*$/.test(v); };
 const squash = (s) => s.replace(/\s+/g, '');
 
 const TEST_NAME = {
@@ -399,6 +402,7 @@ function bodySentences(files, put, small) {
       if (!small) continue;
       for (const [o, w] of pairs) {
         if (!o.code?.trim() || !w.code?.trim() || valued.has(w.text) || (o.bare === w.bare && isCodeLang(f.lang) && /\s/.test(wordFix(o.text, w.text)?.[1] || '')) || squash(o.code).replace(/[;,{]+$/, '') === squash(w.code).replace(/[;,{]+$/, '') || symbolOf(w.code, f.lang) || /^\s*(import|from|use|using|#include|require)\b/.test(w.code)) continue;
+        if (tag(o.code) || tag(w.code)) continue;
         const i = h.lines.indexOf(w);
         const owner = ownerOf(h, i, f.lang);
         const where = owner ? `In ${call(owner)} (${f.short})` : `In ${f.short}`;
@@ -429,6 +433,7 @@ function bodySentences(files, put, small) {
         if (near(1) && near(-1)) return; // the middle of a longer block says little on its own
         const o = ownerOf(h, i, f.lang);
         if (o && h.lines.some((x) => x.t !== ' ' && symbolOf(x.code, f.lang)?.name === o.name)) return;
+        if (scrap(t) && !/^@\w/.test(t)) return;
         const next = /^@\w/.test(t) || /^#\[/.test(t) ? h.lines.slice(i + 1).find((x) => x.t !== '-' && !/^\s*[@#]/.test(x.text)) : null;
         const target = next?.t === ' ' && next.code.trim().length < 80 ? tick(next.code.replace(/[;{]\s*$/, ''), 60) : o ? call(o) : '';
         const line = tick(t.replace(/[;,]$/, ''), 90);
@@ -616,8 +621,26 @@ function fallback(files) {
   return many > 1 && many >= f.length / 2 && f.length > 4 ? `Touches ${f.length} files, ${many === f.length ? 'all' : 'mostly'} in ${clean(dir, 60)}/` : `Touches ${f.length} files, mainly ${join(f.map((x) => x.short))}`;
 }
 
+const LANGS = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' });
+/** "locales/pt-BR/app.json", "l10n/sv.js" and "locales/doorkeeper.pt-BR.yml" are translations. English is where new texts are born, so it isn't. */
+function languageOf(path) {
+  const m = /(?:^|\/)(?:locales?|l10n|i18n|translations?|lang)\/(.+)$/i.exec(path); if (!m) return null;
+  for (const x of [m[1].split('/')[0], ...m[1].split('/').pop().split('.').slice(0, -1)].filter((s) => /^[a-z]{2,3}(?:[-_@][A-Za-z]{2,4})?$/.test(s))) {
+    try { const name = LANGS.of(x.replace(/[_@]/, '-')); if (name) return /^English/.test(name) || /^en\b/.test(x) ? null : name; } catch { /* not a language */ }
+  }
+  return null;
+}
+
 // 1 to 5 sentences, most telling first.
 export function describeChanges(data) {
+  const names = new Map(data.files.map((f) => [f, languageOf(f.path)])), langs = [...new Set([...names.values()].filter(Boolean))];
+  if (langs.length < 3) return describe(data);
+  // a translation update: which languages, not forty foreign words
+  const rest = data.files.filter((f) => !names.get(f)), of = `Updates the translations for ${langs.length} languages: ${join(langs)}`;
+  return rest.length ? [of, ...describe({ ...data, files: rest })].slice(0, 5) : [of];
+}
+
+function describe(data) {
   const { files } = data;
   const out = [];
   const topic = new Set(words((data.title || '').replace(/[^\w$]+/g, '_')).filter((w) => w.length > 3 && !/^(this|that|with|from|into|when|update|change|remove|added|adds|support|make|using)$/.test(w)));
