@@ -74,3 +74,13 @@ test("a visitor always gets a plain sentence, soon", async () => {
   const cases = { hang: [hang, /too long/], drip: [drip, /too long/], 403: [async () => res(403, "{}"), /right now/], 429: [async () => res(429, "{}"), /slow down/], 404: [async () => res(404, "{}"), /no public commit/], 500: [async () => res(500, "oops"), /right now/], json: [async () => res(200, "{oops"), /not a commit/], big: [async () => res(200, "x".repeat(7e6)), /too big/] };
   for (const [name, [doFetch, want]] of Object.entries(cases)) { const t = Date.now(); await assert.rejects(readPublicCommit(url, { doFetch, timeoutMs: 60 }), (e) => { assert.equal(e.friendly, true, `${name}: ${e.message}`); assert.match(e.message, want, name); return true; }); assert.ok(Date.now() - t < 5000, name); }
 });
+test("the Slack message is sent once more only when it surely never arrived", async () => {
+  // the pitch takes longer than the connector list is remembered, so the list is read again just before Slack
+  const w = await world(); let bad = () => null; try {
+    const s = await w.make({ speak: async (l) => { forgetConnectors(); w.broken = bad; return { lines: l, duration: 1, envelope: [0] }; } }), once = (re, answer) => { let n = 1; return (p) => (re.test(p) && n-- > 0 ? answer : null); };
+    const tries = () => w.seen.filter((p) => p.includes("chat.postMessage")).length;
+    for (const [i, [what, broken, arrived, asked]] of [["no connector list", once(/^\/list/, { status: 500 }), 1, 1], ["out of calls", once(/chat\.post/, { status: 429 }), 1, 2], ["no answer", once(/chat\.post/, "slow"), 0, 1], ["500", once(/chat\.post/, { status: 500 }), 0, 1], ["always out of calls", (p) => (/chat\.post/.test(p) ? { status: 429 } : null), 0, 2]].entries()) {
+      w.broken = () => null; w.posted.length = w.seen.length = 0; bad = broken; w.list = [String(i + 2), ...w.list]; await s.lookForPushes(); assert.equal(w.posted.length, arrived, what); assert.equal(tries(), asked, what);
+    }
+  } finally { await w.end(); }
+});

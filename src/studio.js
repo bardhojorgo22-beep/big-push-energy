@@ -161,7 +161,10 @@ export class Studio {
   async #tell(ep) {
     if (!this.config.slackChannel) return;
     const tvUrl = this.config.tvUrl ? `${this.config.tvUrl.replace(/\/$/, "")}/?e=${ep.id}` : null;
-    try { await this.parts.slack.postToSlack(ep, { channel: this.config.slackChannel, tvUrl }); } catch (e) { console.error("slack:", e.message); }
+    for (let go = 0; go < 2; go++) try { await this.parts.slack.postToSlack(ep, { channel: this.config.slackChannel, tvUrl }); return; } catch (e) {
+      console.error("slack:", e.message); if (go || (e.code && e.code !== "ratelimited")) return; // once more only if it surely never arrived: never tell twice
+      await new Promise((r) => setTimeout(r, this.retryMs[0]));
+    }
   }
 }
 
