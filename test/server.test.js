@@ -71,3 +71,9 @@ test("the shared count survives a restart, and the last pitch is the last", asyn
   let l = make(); assert.equal(l.take("a"), null); assert.equal(l.take("b"), null); l = make(); assert.equal(l.leftToday(), 1); assert.equal(l.take("c"), null); assert.match(l.take("d"), /one dollar/); l.refund("c"); l = make(); assert.equal(l.leftToday(), 1);
   assert.deepEqual(Object.keys(JSON.parse(await fs.readFile(file, "utf8"))), ["all", "used"], "nothing about visitors is kept"); await fs.rm(dir, { recursive: true });
 });
+
+test("the share card gets a full address, and only from a clean one", async () => {
+  for (const [tvUrl, want] of [["https://tv.example", /og:image" content="https:\/\/tv\.example\/og\.jpg"/], ['https://x"><script>', /og:image" content="\/og\.jpg"/]]) {
+    const s = await setup({ config: { watch: [], slackChannel: null, tvUrl } }); try { assert.match(await (await fetch(s.base + "/")).text(), want); } finally { await s.end(); }
+  }
+});

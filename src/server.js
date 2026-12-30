@@ -65,6 +65,10 @@ export function createApp({ studio, limits = new Limits(), publicDir = path.reso
       if (p === "/healthz") return json(res, 200, { ok: true, ...(studio.meter ? { dollars: +studio.meter.spent().toFixed(4) } : {}) });
       const full = path.normalize(path.join(publicDir, p === "/" ? "index.html" : decodeURIComponent(p)));
       if (!full.startsWith(publicDir + path.sep) || full.includes("\0")) return json(res, 404, { error: "Nothing on this channel." });
+      if (p === "/" && /^https:\/\/[\w.-]+$/.test(studio.config?.tvUrl ?? "")) { // share cards need a full address
+        const page = (await fs.readFile(full, "utf8")).replace('content="/og.jpg"', `content="${studio.config.tvUrl}/og.jpg"`);
+        res.writeHead(200, { ...SAFE, "content-type": TYPES[".html"], "cache-control": "no-cache", "content-length": Buffer.byteLength(page) }); return res.end(req.method === "HEAD" ? undefined : page);
+      }
       return await file(req, res, full, p === "/" ? "no-cache" : "public, max-age=300");
     } catch (e) {
       if (!(e instanceof URIError)) console.error("request failed:", e.message);
