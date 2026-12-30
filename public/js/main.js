@@ -2,6 +2,7 @@
 import { $, h, clean, num, plural } from "./dom.js";
 import { Show } from "./show.js";
 import { renderFacts, renderTrouble } from "./facts.js";
+import { order } from "./receipt.js";
 
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 const facts = $("#facts"), msg = $("#formmsg"), say = (t) => { $("#say").textContent = t; };
@@ -25,7 +26,7 @@ const usable = (ep) => ep && ep.facts && ep.commit && ep.pitch;
 
 function put(ep, { play = false, back } = {}) {
   if (!usable(ep)) throw new Error("That episode arrived broken. Try another channel.");
-  current = ep; $("#share").hidden = !!ep.private || !ep.id; $("#share").textContent = SHARE;
+  current = ep; $("#order").hidden = false; $("#share").hidden = !!ep.private || !ep.id; $("#share").textContent = SHARE;
   renderFacts(facts, ep, { back });
   show.load(ep);
   if (play && turnedOn) show.play();
@@ -103,6 +104,7 @@ $("#turnon").onclick = () => turnOn(false);
 $("#turnon-quiet").onclick = () => turnOn(true);
 $("#mute").onclick = () => setMuted(!show.muted);
 $("#replay").onclick = () => turnOn();
+$("#order").onclick = () => order(current);
 $("#share").onclick = async () => {
   const b = $("#share"), url = `${location.origin}/?e=${encodeURIComponent(current.id)}`, title = `Buck is selling: ${clean(current.pitch.product, 60)}`;
   if (navigator.share && matchMedia("(pointer: coarse)").matches) return navigator.share({ title, url }).catch(() => {}); // closing the sheet is fine
