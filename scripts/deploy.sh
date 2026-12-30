@@ -77,7 +77,7 @@ push() {
 serve() {
   say "Going on air"
   sp services register -o "$ORG" "$S" http --port 8080 --protocol http --restart always --cwd "$APP" \
-    --env BPE_TRUST_PROXY=1 --env BPE_THREADS=4 --env BPE_BUDGET_MS=45000 --env BPE_HARD_MS=90000 --env BPE_SPEND_CAP="$SPEND_CAP" --env BPE_SPENT_BEFORE="${SPENT_BEFORE:-0.05}" \
+    --env BPE_TRUST_PROXY=1 --env BPE_THREADS=4 --env BPE_BUDGET_MS=45000 --env BPE_HARD_MS=150000 --env BPE_SPEND_CAP="$SPEND_CAP" --env BPE_SPENT_BEFORE="${SPENT_BEFORE:-0.05}" \
     --env BPE_PITCHES_A_DAY="${PITCHES_A_DAY:-8}" --env BPE_PITCHES_TOTAL="${PITCHES_TOTAL:-30}" --env TRANSFORMERS_OFFLINE=1 -- node src/server.js
   sp config update -o "$ORG" "$S" --url-auth public
 }
