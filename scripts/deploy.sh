@@ -71,6 +71,7 @@ push() {
   URL=$(url); [ -n "$URL" ] || die "the Sprite has no address"
   WATCH=${WATCH:-} SLACK_CHANNEL=${SLACK_CHANNEL:-} URL=$URL node -e '
     const e = process.env; console.log(JSON.stringify({ watch: e.WATCH ? [{ repo: e.WATCH }] : [], slackChannel: e.SLACK_CHANNEL || null, tvUrl: e.URL }, null, 2))' > "$T/config.json"
+  git rev-parse --short HEAD > "$T/version"; sp file push -o "$ORG" -s "$S" "$T/version" "$APP/data/version"
   sp file push -o "$ORG" -s "$S" "$T/config.json" "$APP/data/config.json"
 }
 
@@ -79,6 +80,7 @@ serve() {
   sp services register -o "$ORG" "$S" http --port 8080 --protocol http --restart always --cwd "$APP" \
     --env BPE_TRUST_PROXY=1 --env BPE_THREADS=4 --env BPE_BUDGET_MS=45000 --env BPE_HARD_MS=150000 --env BPE_SPEND_CAP="$SPEND_CAP" --env BPE_SPENT_BEFORE="${SPENT_BEFORE:-0.05}" \
     --env BPE_PITCHES_A_DAY="${PITCHES_A_DAY:-8}" --env BPE_PITCHES_TOTAL="${PITCHES_TOTAL:-30}" --env TRANSFORMERS_OFFLINE=1 -- node src/server.js
+  sp services restart -o "$ORG" "$S" http || die "the new code is there, but the old one is still running" # registering the same service again changes nothing
   sp config update -o "$ORG" "$S" --url-auth public
 }
 
@@ -86,6 +88,7 @@ smoke() {
   say "Testing the real address"
   local u id; u=$(url)
   for i in $(seq 20); do curl -fsS -m 10 "$u/healthz" 2>/dev/null && break; [ "$i" = 20 ] && die "it does not answer at $u"; sleep 3; done; echo
+  [ "$DO" != update ] || curl -fsS -m 10 "$u/healthz" | grep -q "\"$(git rev-parse --short HEAD)\"" || die "the old version is still answering"
   curl -fsS -m 20 "$u/" | grep -q "Big Push Energy" || die "the page is wrong"
   id=$(curl -fsS -m 20 "$u/api/state" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);console.error("status:",JSON.stringify(j.status),JSON.stringify(j.live));console.log(j.samples[0].id)})')
   [ "$(curl -s -m 30 -o /dev/null -w '%{http_code}' "$u/audio/$id.wav")" = 200 ] || die "the sample has no sound"
