@@ -23,15 +23,19 @@ url() { sp url -o "$ORG" "$S" | grep -oE 'https://[^ ]+' | head -1; }
 check() {
   say "Checking, nothing is changed"
   command -v "$FLY" >/dev/null || die "flyctl is not installed"
-  "$FLY" auth whoami >/dev/null 2>&1 || die "not signed in: run '$FLY auth login'"
-  "$FLY" orgs list 2>/dev/null | grep -qw -- "$ORG" || die "the organization '$ORG' is not in '$FLY orgs list'"
+  if [ -n "${FLY_API_TOKEN:-}" ]; then # a token for one organization: it can't answer "who am I", so ask for something it may see
+    sp list -o "$ORG" >/dev/null || die "Fly.io does not accept the token for '$ORG'"
+  else
+    "$FLY" auth whoami >/dev/null 2>&1 || die "not signed in: run '$FLY auth login', or set FLY_API_TOKEN"
+    "$FLY" orgs list 2>/dev/null | grep -qw -- "$ORG" || die "the organization '$ORG' is not in '$FLY orgs list'"
+  fi
   [ -z "$(git status --porcelain)" ] || die "there are uncommitted changes"
   git fetch -q origin && [ "$(git rev-parse HEAD)" = "$(git rev-parse '@{u}')" ] || die "this commit is not on GitHub yet"
   [[ -z ${WATCH:-} || $WATCH =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "WATCH must be one repo, like me/my-repo"
   [[ -z ${SLACK_CHANNEL:-} || $SLACK_CHANNEL =~ ^[CG][A-Z0-9]{6,}$ ]] || die "SLACK_CHANNEL must be the channel's ID, like C0123456"
   [ -n "${WATCH:-}" ] || echo "note: WATCH is empty, so no pushes will be watched"
   [ -n "${SLACK_CHANNEL:-}" ] || echo "note: SLACK_CHANNEL is empty, so nothing goes to Slack"
-  node --test </dev/null >/tmp/bpe-tests.txt 2>&1 || die "tests fail, see /tmp/bpe-tests.txt"
+  env -u FLY_API_TOKEN node --test </dev/null >/tmp/bpe-tests.txt 2>&1 || die "tests fail, see /tmp/bpe-tests.txt"
   grep -E '^ℹ (pass|fail)' /tmp/bpe-tests.txt; echo "ready: $(git log --oneline | head -1)"
 }
 
