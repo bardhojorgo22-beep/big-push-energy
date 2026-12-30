@@ -68,6 +68,9 @@ const LINE_RULES = [
   { id: 'chmod-777', level: 'medium', re: /\bchmod\s+(?:-R\s+)?0?777\b|\bos\.chmod\([^,]+,\s*0o?777|chmodSync\([^,]+,\s*0?o?["']?777/, title: () => 'Files are made writable by everyone (777)', why: 'Any user or process on the machine can change them.', check: 'Use 755 for folders and programs, 644 for files.' },
   { id: 'pipe-to-shell', level: 'medium', kinds: ['ci', 'code', 'config'], langs: ['sh', 'yaml', 'other'], re: /\b(?:curl|wget)\b[^|;&]{0,300}\|\s*(?:sudo\s+)?(?:-E\s+)?(?:ba|z|da)?sh\b/, title: () => 'A script is downloaded and run without a check', why: 'If that site is ever changed or hacked, its code runs here.', check: 'Pin a version and compare a checksum before running it.' },
   { id: 'tls-off', level: 'medium', langs: ['sh', 'yaml'], re: /\bcurl\b[^|;&]{0,200}\s(?:-k|--insecure)\b|\bwget\b[^|;&]{0,200}--no-check-certificate/, title: () => 'A download ignores HTTPS certificate errors', why: 'The file can be swapped on the way.', check: 'Remove the flag, or check a checksum.' },
+  { id: 'infra-public', level: 'medium', langs: ['tf', 'yaml', 'json', 'js', 'py'], re: /\b(?:block_?public_?(?:acls|policy)|ignore_?public_?acls|restrict_?public_?buckets)["']?\s*[:=]\s*["']?false/i, title: () => 'Storage is no longer blocked from being made public', why: 'One wrong setting on a file or bucket now shows it to everyone.', check: 'Keep the block on unless every file in there is meant for the public.' },
+  { id: 'infra-public', level: 'medium', langs: ['json'], re: /^\s*["']Principal["']\s*:\s*(?:["']\*["']|\{\s*["']AWS["']\s*:\s*["']\*["'])/, title: () => 'An access policy now names everyone ("Principal": "*")', why: 'Anyone on the internet gets what this policy allows, unless a condition limits it.', check: 'Name the accounts that need it, or confirm the content is public.' },
+  { id: 'cors-open', level: 'medium', re: /\bcors_?allow_?all\w*["']?\s*[:=]\s*(?:\w+\()?["']?true/i, title: () => 'Any website may now call this from a browser', why: 'CORS is set to allow every origin.', check: 'Confirm this is a public endpoint; otherwise list the sites that need it.' },
   { id: 'infra-public', level: 'medium', langs: ['tf', 'yaml', 'json'], re: /\bacl\s*=\s*"public-read(?:-write)?"|publicly_accessible\s*=\s*true|PubliclyAccessible["']?\s*:\s*["']?true/, title: (m) => (/acl/.test(m[0]) ? 'A storage bucket is made public' : 'A database gets a public address'), why: 'It becomes reachable from the whole internet.', check: 'Confirm nothing private is in it, or keep it on the private network.' },
   { id: 'infra-delete-guard', level: 'medium', langs: ['tf'], re: /\b(deletion_protection|prevent_destroy)\s*=\s*false|\b(force_destroy|skip_final_snapshot)\s*=\s*true/, title: (m) => `Protection against deleting data is off (${m[1] || m[2]})`, why: 'One wrong apply can delete it for good.', check: 'Turn it back on once this change is applied.' },
   { id: 'container-root', level: 'medium', langs: ['yaml'], re: /^\s*-?\s*privileged:\s*true\b/, title: () => 'A container runs with full access to its host', why: 'Breaking into the container means owning the machine.', check: 'Grant the single capability it needs instead.' },
@@ -230,6 +233,27 @@ function plainStop(gone, came, added) {
     if (gone.slice(i, i + 14).some((l, k) => STOPS.test(k ? l.bare : /\b(?:if|unless)\b(.*)/.exec(l.bare)?.[1] || ''))) return { what, line: gone[i] };
   }
   return null;
+}
+
+// ---------- rate limits taken off, and logins that last longer ----------
+const LIMITER = /^\s*(?:@|\w+\.(use|get|post|put|patch|delete|all)\().*?\b(\w*rate_?limit\w*|\w*limiter|slowDown|ThrottlerGuard)\b/i;
+const SPAN = { s: 1, m: 60, h: 3600, d: 86400, w: 604800, y: 31536000 };
+const lasts = (l) => { const m = /\b(?:expires_?in|max_?age|setExpirationTime)\b["']?\s*[:=(]\s*["'](\d+)\s*([smhdwy])[a-z]*["']/i.exec(l.code || ''); return m && { secs: m[1] * SPAN[m[2].toLowerCase()], say: `${m[1]}${m[2]}` }; };
+function limitsLoosened(file, add, files) {
+  if (file.status === 'removed') return;
+  const added = files.flatMap((f) => f.hunks.flatMap((h) => h.lines.filter((l) => l.t === '+').map((l) => l.bare.toLowerCase()))).join('\n');
+  for (const h of file.hunks) h.lines.forEach((l, i) => {
+    if (l.t !== '-') return;
+    let j = i; while (j < h.lines.length && h.lines[j].t === '-') j++;
+    let b = i; while (b > 0 && h.lines[b - 1].t === '-') b--;
+    const came = []; for (let k = j; k < h.lines.length && h.lines[k].t === '+'; k++) came.push(h.lines[k]);
+    const m = LIMITER.exec(l.bare), rack = file.lang === 'ruby' && /^\s*throttle\s*\(?\s*["']/.test(l.code), name = rack ? 'throttle' : m?.[2];
+    // A route or function that goes away takes its limit with it.
+    const gone = !rack && ((m?.[1] && !/^(use|all)$/i.test(m[1]) && !came.some((c) => routeOf(c.code, file.lang))) || h.lines.slice(b, j).some((x) => symbolOf(x.code, file.lang)));
+    if (name && !gone && !added.includes(name.toLowerCase())) add({ id: 'limit-removed', level: 'medium', items: [show(name, 40)], title: (n) => `Takes off the rate limit ${list(n)}`, why: 'One visitor or bot can now send as many requests as they like, for example to guess passwords.', check: 'Confirm another limit covers this.', file, line: came[0]?.n ?? h.lines[j]?.n ?? l.o, raw: l.text });
+    const was = lasts(l), now = was && came.map((c) => ({ c, v: lasts(c) })).find((x) => x.v);
+    if (now && now.v.secs > was.secs && /token|jwt|session|cookie|auth|login|sign/i.test(`${file.path} ${h.lines.map((x) => x.code).join(' ')}`)) add({ id: 'login-limit', level: 'medium', items: [`${was.say} to ${now.v.say}`], title: (n) => `Logins or tokens now last longer: ${list(n)}`, why: 'A stolen or forgotten login stays useful for longer.', check: 'Confirm the new value fits your security rules.', file, line: now.c.n, raw: now.c.text });
+  });
 }
 
 function authRemoved(file, add, files) {
@@ -412,7 +436,7 @@ function testRisks(files, add) {
       const near = h.lines.slice(Math.max(0, i - 2), i + 1).map((x) => x.code || '').join('\n');
       let kind = '';
       if (f.lang === 'js' && /(?:^|[^\w$.])(?:it|test|describe|suite)\.only\(|^\s*f(?:it|describe)\(/.test(c)) kind = 'only';
-      else if (f.lang === 'js' && /(?:^|[^\w$.])(?:it|test|describe|suite)\.skip\(\s*["'`]|^\s*x(?:it|describe|test)\(/.test(l.code)) kind = 'skip';
+      else if (f.lang === 'js' && /(?:^|[^\w$.])(?:it|test|describe|suite)\.skip\(\s*["'`]|^\s*x(?:it|describe|test)\(/.test(l.code) && /\.skip\(|^\s*x/.test(c)) kind = 'skip';
       else if (f.lang === 'py' && /^\s*@(?:pytest\.mark\.skip\b(?!if)|(?:unittest\.)?skip\()/.test(c)) kind = 'skip';
       else if (f.lang === 'go' && /^\s*t\.Skip(?:f|Now)?\(/.test(c) && !/\bif\b/.test(near)) kind = 'skip';
       else if (f.lang === 'rust' && /^\s*#\[ignore/.test(l.code)) kind = 'skip';
@@ -519,7 +543,7 @@ export function findRisks(data, { deadline = Infinity } = {}) {
     if (f.kind === 'migration' || f.lang === 'sql') { if (f.kind !== 'test') { migrationRisks(f, add); if (f.kind === 'migration' && ![...found.values()].some((r) => r.file === f)) namedDrop(f, add); } }
     if (f.kind === 'ci') ciRisks(f, add);
     if (f.kind === 'test' || isExample(f.path)) continue;
-    if (f.kind === 'code' || f.kind === 'config') { authRemoved(f, add, files); openRoute(f, add); }
+    if (f.kind === 'code' || f.kind === 'config') { authRemoved(f, add, files); limitsLoosened(f, add, files); openRoute(f, add); }
     if (['tf', 'yaml', 'json'].includes(f.lang)) infraOpen(f, add);
     for (const h of f.hunks) {
       for (let i = 0; i < h.lines.length; i++) {

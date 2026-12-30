@@ -224,3 +224,15 @@ The last check looked for false alarms. This one took public commits whose title
 ```
 
 One false alarm went too: a security scanner that searches for `csrf_exempt` was accused of using it.
+
+### 30 December, 07:00: protections that get weaker quietly
+
+More public commits with risky titles, then written examples for what GitHub's search refused to look up. Eleven examples, six of them missed before; now:
+
+```
+jwt expiry               [look] medium: Logins or tokens now last longer: 15m to 30d
+s3 block off             [look] medium: Storage is no longer blocked from being made public
+limiter use gone         [look] medium: Takes off the rate limit rateLimit
+```
+
+A `CORS_ALLOW_ALL=true` switch in a real commit is noticed too, and `it.skip` inside quoted text no longer counts as a skipped test. The 54 commits from busy projects give exactly the same warnings as before.
