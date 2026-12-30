@@ -515,6 +515,15 @@ function sizeRisk(files, add) {
 
 const AUTH_PATH = /(^|[/_.-])(auth|authn|authz|oauth2?|login|sessions?|permissions?|jwt|csrf|passwords?|acl|rbac|policies|policy)([/_.-]|$)/i;
 
+/** "Effect": "Deny" in the same policy statement: it names everyone in order to refuse them. */
+function denies(lines, i) {
+  for (const step of [-1, 1]) for (let k = i + step; k >= 0 && k < lines.length && Math.abs(k - i) < 20; k += step) {
+    const c = lines[k].t === '-' ? '' : lines[k].code;
+    if (/["']Effect["']\s*:/.test(c)) return /:\s*["']Deny/.test(c);
+    if (step < 0 ? /\{\s*$/.test(c) : /^\s*\}\s*,?\s*(?:\{|\]|$)/.test(c)) break;
+  }
+  return false;
+}
 /** The first added line that isn't an import, to point at. */
 const firstReal = (f) => { const l = f.hunks.flatMap((h) => h.lines).find((x) => x.t === '+' && x.code.trim() && !/^\s*(import|from|use|using|require)\b/.test(x.code)); return { line: l?.n ?? null, raw: l?.text ?? f.path }; };
 /** Whole words in the path only: "recharge" and "checkout" (git) are not about money. */
@@ -560,6 +569,7 @@ export function findRisks(data, { deadline = Infinity } = {}) {
           // The rule text itself, in a list of patterns, is not an offence.
           if (!r.bare && new RegExp('^\\s*(?:re|pattern|regex)\\s*[:=]').test(l.code)) continue;
           if (r.id === 'auth-skipped' && /\\[bsw]/.test(l.code)) continue; // a scanner's own search pattern
+          if (/Principal/.test(m[0]) && denies(h.lines, i)) continue;
           const level = r.id === 'shell-input' && !USERISH.test(text) && r.level === 'high' ? 'medium' : r.level;
           add({ id: r.id, level, title: () => r.title(m), why: r.why, check: r.check, file: f, line: l.n, raw: l.text });
         }

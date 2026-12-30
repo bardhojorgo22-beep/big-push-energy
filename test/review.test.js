@@ -31,3 +31,7 @@ test("two lifetimes in one block are each compared with their own old value", ()
   assert.match(longer(`-${a("15m")}\n-${b("7d")}\n+${a("10m")}\n+${b("30d")}`) ?? "nothing", /longer: 7d to 30d$/);
   assert.equal(longer(`-${a("15m")}\n-${b("7d")}\n+${b("7d")}\n+${a("15m")}`), undefined);
 });
+test("a policy that refuses everyone doesn't let everyone in", () => {
+  const says = (effect) => risks(["policy.json", `+    {\n+      "Sid": "TlsOnly",\n+      "Effect": "${effect}",\n+      "Principal": "*",\n+      "Action": "s3:*",\n+      "Condition": { "Bool": { "aws:SecureTransport": "false" } }\n+    }`]).some((r) => /names everyone/.test(r.title));
+  assert.equal(says("Deny"), false); assert.equal(says("Allow"), true);
+});
