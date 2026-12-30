@@ -41,6 +41,8 @@ push -> `POST /hook` (only a doorbell; its body is not trusted) -> read the comm
 - `GET /api/jobs/:job` -> `{state:"queued"|"reading"|"writing"|"voicing"|"done"|"failed", ahead, episodeId?, error?}`
 - `GET /api/events` SSE: `episode {id}` for new watched pushes. The page closes it after 3 idle minutes so the Sprite can sleep.
 - `POST /hook` doorbell.
+- `GET /badge.svg` a README badge with the verdict of the newest public watched push, whichever watched repo it came from: `[![The Push Channel](https://<your sprite>/badge.svg)](https://<your sprite>)`
+  It never starts the model and skips private pushes, and it may be kept for 5 minutes. Someone looking at the README can still wake a sleeping Sprite.
 
 ## Files and owners
 - `src/diff.js`, `src/risks.js`, `src/analyze.js`, `src/github.js`, `src/slack.js`, `src/connectors.js`, their tests: ENGINE
