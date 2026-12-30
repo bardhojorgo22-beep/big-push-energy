@@ -36,19 +36,24 @@ export function lineProblems(key, text, source) {
   if (/[{}\\]|\n/.test(text) || /(.)\1{6,}/.test(text)) out.push("garbled");
   if (key === "offer") return out; // prices are jokes by definition
   for (const [name, claim, proof] of EFFECTS) if (claim.test(t) && !proof.test(src)) out.push(`claims an effect the diff doesn't show (${name}: "${t.match(claim)[0]}")`);
-  if (key === "product" || key === "tagline") return out;
+  if (key === "product" || key === "tagline") return [...out, ...lineProblems("hook", text, source).filter((x) => x.startsWith("the number"))]; // a silly name may not carry a made-up number
   if (key !== "hook") for (const w of THINGS) if (new RegExp(`\\b${w}\\b`).test(t) && !src.includes(w.replace(/s$/, ""))) out.push(`there is no ${w} in the diff`);
 
   if (OVERCLAIM.test(text)) out.push(`promises too much ("${text.match(OVERCLAIM)[0]}")`);
   // (3000 and 9000 were removed from t: that is what every gadget on television is called)
-  const known = new Set((uncounted(t, src).match(/\d+(?:\.\d+)*/g) ?? []).flatMap((n) => [n, ...n.split(".")]).map((n) => n.replace(/^0+(?=\d)/, "")));
-  for (const [w, n] of Object.entries(NUM)) if (new RegExp(`\\b${w}\\b`).test(uncounted(t, src))) known.add(String(n));
+  const known = new Set((uncounted(t, unnamed(src, src)).match(/\d+(?:\.\d+)*/g) ?? []).flatMap((n) => [n, ...n.split(".")]).map((n) => n.replace(/^0+(?=\d)/, "")));
+  for (const [w, n] of Object.entries(NUM)) if (new RegExp(`\\b${w}\\b`).test(uncounted(t, unnamed(src, src)))) known.add(String(n));
   for (const n of [...known]) if (/^\d{2,9}$/.test(n) && +n >= 16) known.add(String(+n + 1)); // "one more than the limit" is a fair example
-  for (const n of t.replace(/(\d),(?=\d{3})/g, "$1").match(/\d+(?:\.\d+)*/g) ?? []) if (n !== "1" && !known.has(n.replace(/^0+(?=\d)/, ""))) out.push(`the number ${n} isn't in the diff`);
-  for (const w of t.match(/\b[a-z]+\b/g) ?? []) if (w in NUM && NUM[w] < 100 && !known.has(String(NUM[w])) && !(inRow(w, t) && [...known].some((k) => k.length > 1 && spells(k, w)))) out.push(`the number "${w}" isn't in the diff`);
+  for (const n of unnamed(t, src).replace(/(\d),(?=\d{3})/g, "$1").match(/\d+(?:\.\d+)*/g) ?? []) if (n !== "1" && !known.has(n.replace(/^0+(?=\d)/, ""))) out.push(`the number ${n} isn't in the diff`);
+  for (const w of unnamed(t, src).match(/\b[a-z]+\b/g) ?? []) if (w in NUM && NUM[w] < 100 && !known.has(String(NUM[w])) && !(inRow(w, t) && [...known].some((k) => k.length > 1 && spells(k, w)))) out.push(`the number "${w}" isn't in the diff`);
   for (const w of text.match(/\b[\w-]+(?:[._/][\w-]+)+(?:\(\))?|\b[a-z]+[A-Z]\w*(?:\(\))?|\b\w+\(\)/g) ?? []) if (!src.includes(norm(w).replace(/\(\)$/, "")) && !/^\d/.test(w)) out.push(`"${w}" isn't in the diff`);
   for (const w of TECH) if (new RegExp(`\\b${w}\\b`).test(t) && !src.includes(w.replace(/s$/, ""))) out.push(`"${w}" isn't in the diff`);
   return [...new Set(out)];
+}
+/** The 22 in "Repo: ana22/shop" says nothing about the change: the names of the repo and its owner are left out when numbers are compared. */
+function unnamed(s, src) {
+  const repo = src.match(/^repo: (\S+)/m)?.[1]; if (!repo) return s;
+  return [repo, ...repo.split("/").filter((w) => !/^\d+$/.test(w))].reduce((a, w) => a.replace(new RegExp(`(?<![\\w-])${w.replace(/\W/g, "\\$&")}(?![\\w-])`, "g"), " "), s);
 }
 /** "Adds 3 tests" is no proof of three new features: a count of tests only backs a line that talks about tests. */
 const uncounted = (t, src) => (/\btest/.test(t) ? src : src.replace(/\b\d+ (?:new )?tests?\b/g, "tests"));

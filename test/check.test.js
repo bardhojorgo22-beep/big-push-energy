@@ -11,6 +11,12 @@ test("a count of tests, or a digit inside a longer number, proves nothing else",
   assert.equal(say("It adds three brand new tests!", codes), ""); assert.equal(say("Two hundred and three lines, folks!", codes), "");
   assert.equal(say("No more four oh four!", "Fix 404 page"), ""); assert.equal(say("Now with three retries!", "retries = 3. Adds 3 tests"), "");
 });
+test("a number in the name of the repo or its owner proves nothing", () => {
+  const brief = "Repo: ana22/shop4\nCommit title: Longer session\n- Raises the timeout from 15 to 60 minutes\nana22/shop4\nLonger session", say = (t, k = "reveal") => lineProblems(k, t, brief).join("; ");
+  assert.match(say("Twenty-two minutes of peace!"), /twenty/); assert.match(say("It lasts 22 minutes!"), /22/); assert.match(say("It asks four times!"), /four/);
+  assert.match(say("The Session Stayer-By-Three", "product"), /three/); assert.match(say("Three naps in one!", "tagline"), /three/);
+  assert.equal(say("Now sixty minutes, folks!"), ""); assert.equal(say("Ana22 pushed it, and shop4 loves it!"), ""); assert.equal(say("The Sixty-Minute Nap 3000", "product"), "");
+});
 test("a big promise with a word in the middle is still too big", () => { bad("It catches every VLC error!", /too much/); bad("It fixes all your problems!", /too much/); ok("Every single upload gets a try!"); });
 test("a leftover from the example is caught in the plural too", () => bad("From 15 down to 60, and no trays were lost!", /example/));
 test("prices may be silly", () => ok("Only 19 dollars and 99 cents, plus nine free knives!", "offer"));
