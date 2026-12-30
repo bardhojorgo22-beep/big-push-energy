@@ -65,7 +65,7 @@ test("a model that hangs is cut off, and the show goes on", async () => {
 const redis = "Rejects more than 16384 masters in clusterManagerCommandCreate(). Uses double instead of float for the cursor.";
 const why = (t, src = redis) => lineProblems("demo", t, src).join("; ");
 test("effects the diff doesn't show are refused", () => {
-  for (const t of ["It saves your RAM!", "Now it runs so much faster!", "It stops the crashes!", "It saves you money!", "Your data stays safe!"]) assert.notEqual(why(t), "", t);
+  for (const t of ["Buck reads secrets from drama.py!", "It leaks your passwords!", "It saves your RAM!", "Now it runs so much faster!", "It stops the crashes!", "It saves you money!", "Your data stays safe!"]) assert.notEqual(why(t), "", t);
   assert.equal(why("It says no to more than 16384 masters!"), "");
 });
 test("an effect the commit does state may be sold", () => { assert.equal(why("It uses less memory now!", "Reduce memory use of the cache"), ""); assert.notEqual(why("It uses less memory now!", "Rename the cache"), ""); });

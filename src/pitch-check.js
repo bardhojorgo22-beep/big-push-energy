@@ -13,6 +13,7 @@ const EFFECTS = [
   ["memory", /\b(?:sav|free|less|low|reduc|cut|shr[iu]nk|spar|light)\w*\b[^.!?]{0,28}\b(?:ram|memory)\b|\b(?:ram|memory)\b[^.!?]{0,18}\b(?:sav|free|less|lighter)\w*/, /\b(?:sav|free|less|low|reduc|cut|shr[iu]nk|leak)\w*\b.{0,60}\b(?:ram|memory|heap)\b|\b(?:ram|memory|heap)\b.{0,60}\b(?:sav|free|less|reduc|leak)\w*/],
   ["speed", /\b(?:fast\w*|speed\w*|quick\w*|lightning|instant\w*|blazing|turbo\w*|slow\w*|lag\w*|snappy|performance|in (?:mere )?seconds)\b/, /\b(?:fast\w*|speed\w*|quick\w*|slow\w*|perf\w*|latency|optimi[sz]\w*|benchmark\w*|throughput)\b/],
   ["crash", /\b(?:crash\w*|freez\w*|froze\w*|corrupt\w*|blow\w* up|blew up)\b/, /crash|segfault|panic|overflow|past the end|out[- ]of[- ]bounds|out[- ]of[- ]range|fatal|abort|corrupt|freez|hang|exception|throw|assert/],
+  ["secrets", /\b(?:secrets?|passwords?|credentials?|private keys?|leak\w*|spy\w*|steal\w*|stole)\b/, /secret|password|passwd|credential|private.?key|api.?key|token|leak|auth|login/],
   ["safety", /\b(?:safe\w*|secur\w*|protect\w*|guard\w*|bulletproof|hack\w*|shield\w*)\b/, /safe|secur|protect|guard|auth|sanitiz|escap|vulnerab|\bcve\b|valid|idempot/],
   ["money", /\b(?:sav|cut|earn)\w*\b[^.!?]{0,24}\b(?:money|dollars?|cash|bucks|bills?|costs?|penny|pennies|fortune)\b/, /\b(?:costs?|price|pricing|billing|money|spend\w*)\b/],
   ["lost data", /\b(?:los(?:e|es|t|ing)|sav(?:e|es|ed|ing)|rescu\w*)\b[^.!?]{0,20}\b(?:data|work|files?|progress|orders?|customers?)\b/, /\blos(?:e|es|t|s|ing)\b|data loss|durab|backup|persist|recover/],

@@ -313,3 +313,11 @@ This model sometimes mumbles, so each line gets two or three takes and a speech 
 ```
 heard 0.80 yell: Roo! Just! Pushed!
 ```
+
+The first live show in the new voice had two faults. "But wait!" was no louder than the rest, because the pitch started from wherever that take happened to be, so each mood now has its own. And he said this, about a commit that never mentions secrets:
+
+```
+Buck reads secrets from drama.py and one real shout happens per show!
+```
+
+"Secrets", "passwords" and "leaks" now need proof in the commit, like speed, memory and money already did.
