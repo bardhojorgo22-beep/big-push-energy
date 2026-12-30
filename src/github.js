@@ -27,16 +27,20 @@ export function parseCommitUrl(input) {
   return { owner, repo: repo.replace(/\.git$/, ''), sha: sha.toLowerCase() };
 }
 
+const trouble = (e) => friendly(e?.name === 'TimeoutError' ? 'GitHub took too long to answer. Try again in a moment.' : 'GitHub could not be reached. Try again in a moment.', { cause: e });
+
 // Reads a body but stops at the cap, whatever the server claims about its size.
 async function readText(res, max = MAX_BYTES) {
   if (Number(res.headers.get('content-length')) > max) { await res.body?.cancel().catch(() => {}); throw friendly('That commit is too big for one pitch. Try a smaller one.', { tooBig: true }); }
   const chunks = [];
   let size = 0;
-  if (res.body) for await (const c of res.body) {
-    size += c.length;
-    if (size > max) throw friendly('That commit is too big for one pitch. Try a smaller one.', { tooBig: true });
-    chunks.push(c);
-  }
+  try {
+    if (res.body) for await (const c of res.body) {
+      size += c.length;
+      if (size > max) throw friendly('That commit is too big for one pitch. Try a smaller one.', { tooBig: true });
+      chunks.push(c);
+    }
+  } catch (e) { throw e.friendly ? e : trouble(e); } // the headers came, then the line went quiet
   return Buffer.concat(chunks).toString('utf8');
 }
 
@@ -45,7 +49,7 @@ async function get(url, { accept = 'application/vnd.github+json', timeoutMs = TI
   try {
     return await doFetch(url, { headers: { ...HEADERS, accept }, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
   } catch (e) {
-    throw friendly(e?.name === 'TimeoutError' ? 'GitHub took too long to answer. Try again in a moment.' : 'GitHub could not be reached. Try again in a moment.', { cause: e });
+    throw trouble(e);
   }
 }
 
@@ -108,7 +112,7 @@ async function viaConnector(path, options) {
   const res = await get(`${root}${path}`, options);
   if (!res.ok) {
     const body = (await readText(res, 20_000).catch(() => '')).replace(/\s+/g, ' ').slice(0, 160);
-    if (res.status === 404) throw new Error(`GitHub found nothing at ${path.split('?')[0]}. Check the name, and that the connector may read this repository.`);
+    if (res.status === 404) throw Object.assign(new Error(`GitHub found nothing at ${path.split('?')[0]}. Check the name, and that the connector may read this repository.`), { gone: true });
     if (res.status === 403 && /endpoint not allowed|denies all/i.test(body)) throw new Error('The GitHub connector\'s access rules do not allow this Sprite to read that address.');
     throw Object.assign(new Error(`The GitHub connector answered ${res.status}.${res.status === 403 || res.status === 429 ? ' It may be out of requests for this hour.' : ''}`), { status: res.status });
   }
@@ -132,7 +136,13 @@ export async function readPush({ repo, before, after, branch = null }, options =
   // No usable starting point: a new branch, or the first time we look.
   if (!FULL_SHA.test(before || '') || ZERO.test(before) || before === after) return readOne(name, after, branch, options);
   let json = null;
-  try { json = await viaConnector(`/repos/${name}/compare/${before}...${after}`, options); } catch { /* force-pushed: the old commit may be gone */ }
+  // Falling back on the newest commit hides the others for good, so a bad moment gets a second try first.
+  for (let go = 0; go < 2 && !json; go++) {
+    try { json = await viaConnector(`/repos/${name}/compare/${before}...${after}`, options); } catch (e) {
+      if (e.gone || e.tooBig) break; // force-pushed: the old commit may be gone
+      if (!go) await new Promise((r) => setTimeout(r, options.pauseMs ?? 3000));
+    }
+  }
   if (json?.status === 'behind') throw Object.assign(new Error('The branch was moved back to an older commit, so there is nothing new to read.'), { nothingNew: true });
   // A forced push ('diverged') is read whole too: the risky commit may not be the last one.
   if (!json?.commits?.length || json.commits.length === 1) return readOne(name, after, branch, options);
