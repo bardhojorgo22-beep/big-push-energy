@@ -115,6 +115,7 @@ case $DO in
     sp file push -o "$ORG" -s "$S" scripts/why.mjs "$APP/scripts/why.mjs" >/dev/null
     T1=${THREADS:-4}; on --timeout 5m -- sh -c "cd $APP && BPE_LLAMA_PORT=8098 BPE_THREADS=$T1 node scripts/why.mjs $2"; sp usage -o "$ORG" "$S" --start 1h ;;
   speed) sp file push -o "$ORG" -s "$S" scripts/speed.mjs "$APP/scripts/speed.mjs" >/dev/null; on --timeout 2m -- sh -c "cd $APP && node scripts/speed.mjs" ;;
+  pressure) sp file push -o "$ORG" -s "$S" scripts/pressure.mjs "$APP/scripts/pressure.mjs" >/dev/null; on --timeout 3m -- sh -c "cd $APP && BPE_LLAMA_PORT=8098 BPE_THREADS=4 node scripts/pressure.mjs; pkill -f '[p]ort 8098'; ps -eo pid,etimes,time,rss,comm --sort=-rss | head -5" ;;
   threads) sp file push -o "$ORG" -s "$S" scripts/threads.mjs "$APP/scripts/threads.mjs" >/dev/null; on --timeout 6m -- sh -c "cd $APP && BPE_LLAMA_PORT=8098 node scripts/threads.mjs ${2:-4}; pkill -f '[p]ort 8098'; echo left over: \$(pgrep -fc '[p]ort 8098'); uptime; ps -eo pid,etimes,time,comm --sort=-time | head -6" ;;
   logs) sp logs -o "$ORG" --service http --no-tail "$S" | tail -"${2:-60}" ;;
   usage) sp usage -o "$ORG" "$S" --start 7d; sp spend-limit -o "$ORG" "$S" ;;

@@ -6,7 +6,7 @@ on:
       step:
         description: What to do
         type: choice
-        options: [check, up, update, test, usage, limit, why, speed, threads, logs, "off", "on"]
+        options: [check, up, update, test, usage, limit, why, pressure, speed, threads, logs, "off", "on"]
         default: check
       amount:
         description: For "limit" like 0.60, for "why" the link of a public commit
