@@ -1,6 +1,6 @@
 # BIG PUSH ENERGY
 
-**Someone pushed code. Buck Pushwell is already yelling about it.**
+**Someone pushed code. Buck Pushwell has a deal for you.**
 
 ### [Turn on the TV: big-push-energy-casod.sprites.app](https://big-push-energy-casod.sprites.app)
 
