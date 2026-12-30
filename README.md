@@ -44,7 +44,7 @@ git push ──> /hook (a doorbell) ──> GitHub connector: what really change
 - Commit text is untrusted. It can't reach a shell, HTML or Slack formatting, secrets found in a diff are hidden everywhere, and the model has no tools to misuse.
 - A visitor's link is read anonymously, never through the owner's connector, so nobody can use the demo to look into private repos.
 - Pushes to repos marked `"private": true` are never listed on the page; only the unguessable link in Slack opens them.
-- The public demo is limited per visitor, per day and by queue length.
+- The public demo is limited per visitor, per day, in total and by queue length, and it counts its own dollars.
 
 ## Run it
 
@@ -60,11 +60,13 @@ npm test
 On a Sprite, with [flyctl](https://fly.io/docs/flyctl/install/) signed in:
 
 ```bash
-ORG=my-org WATCH=me/my-repo SLACK_CHANNEL=C0123456789 scripts/deploy.sh
+export ORG=my-org WATCH=me/my-repo SLACK_CHANNEL=C0123456789
+scripts/deploy.sh check   # changes nothing
+scripts/deploy.sh up      # stops at the first problem, safe to repeat
 ```
 
-Then connect GitHub and Slack under **Connectors** in the Fly.io dashboard, allow this Sprite to use them, invite the Slack app to the channel,
-and add `https://<your sprite>/hook` as a webhook for pushes on the repo.
+First connect GitHub and Slack under **Connectors** in the Fly.io dashboard and invite the Slack app to the channel. The script then narrows GitHub to that one repo and Slack to posting,
+and sets a spending limit before it installs anything. The full checklist is in [docs/DEPLOY.md](docs/DEPLOY.md). At the end, add `https://<your sprite>/hook` as a webhook for pushes on the repo.
 
 ## Good to know
 

@@ -57,6 +57,9 @@ const SOUNDS = {
   alarm(t) { // recall: two falling honks
     [0, .34].forEach((d) => [220, 277, 311].forEach((f) => tone("sawtooth", f, f * .84, t + d, .3, .09, lowpass(1500))));
   },
+  horn(t) { // the horn from the back of a van that sells other horns
+    [[0, .13], [.18, .13], [.36, .13], [.54, .75]].forEach(([d, len]) => [311, 392, 466].forEach((f) => [-9, 8].forEach((c) => tone("sawtooth", f * 2 ** (c / 1200), f * .985, t + d, len, .06, lowpass(2600, 1.5)))));
+  },
   till(t) { // cash register
     noise(t, .05, .12, "bandpass", 1800, 1200, 2); noise(t + .08, .05, .12, "bandpass", 2600, 1500, 2);
     [2093, 2637, 3322].forEach((f) => tone("sine", f, f, t + .15, .7, .05));

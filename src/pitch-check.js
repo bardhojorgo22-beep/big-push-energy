@@ -5,6 +5,21 @@ const RUDE = /\b(damn|hell|crap|shit\w*|fuck\w*|bitch\w*|ass|asses|asshole|basta
 const OVERCLAIM = /\b(guarantee\w*|never (?:crash|fail|break|worry)\w*|(?:any|every|all) (?:single )?(?:bug|typo|error|mistake|crash|problem|hacker)\w*|100 ?%|unbreakable|unhackable|bug-?free|forever|completely (?:safe|secure))\b/i;
 const FROM_EXAMPLE = /\b(oven\w*|baguette\w*|bak(?:e|es|ing|ery)|crumbs?|burns?|tray|watter|watering|garden)\b/i;
 
+// "Saves your RAM!" sounds true and isn't in the diff. An effect may only be claimed if the commit itself talks about it.
+const EFFECTS = [
+  ["memory", /\b(?:sav|free|less|low|reduc|cut|shr[iu]nk|spar|light)\w*\b[^.!?]{0,28}\b(?:ram|memory)\b|\b(?:ram|memory)\b[^.!?]{0,18}\b(?:sav|free|less|lighter)\w*/, /\b(?:sav|free|less|low|reduc|cut|shr[iu]nk|leak)\w*\b.{0,60}\b(?:ram|memory|heap)\b|\b(?:ram|memory|heap)\b.{0,60}\b(?:sav|free|less|reduc|leak)\w*/],
+  ["speed", /\b(?:fast\w*|speed\w*|quick\w*|lightning|instant\w*|blazing|turbo\w*|slow\w*|lag\w*|snappy|performance|in (?:mere )?seconds)\b/, /\b(?:fast\w*|speed\w*|quick\w*|slow\w*|perf\w*|latency|optimi[sz]\w*|benchmark\w*|throughput)\b/],
+  ["crash", /\b(?:crash\w*|freez\w*|froze\w*|corrupt\w*|blow\w* up|blew up)\b/, /crash|segfault|panic|overflow|past the end|out[- ]of[- ]bounds|out[- ]of[- ]range|fatal|abort|corrupt|freez|hang|exception|throw|assert/],
+  ["safety", /\b(?:safe\w*|secur\w*|protect\w*|guard\w*|bulletproof|hack\w*|shield\w*)\b/, /safe|secur|protect|guard|auth|sanitiz|escap|vulnerab|\bcve\b|valid|idempot/],
+  ["money", /\b(?:sav|cut|earn)\w*\b[^.!?]{0,24}\b(?:money|dollars?|cash|bucks|bills?|costs?|penny|pennies|fortune)\b/, /\b(?:costs?|price|pricing|billing|money|spend\w*)\b/],
+  ["lost data", /\b(?:los(?:e|es|t|ing)|sav(?:e|es|ed|ing)|rescu\w*)\b[^.!?]{0,20}\b(?:data|work|files?|progress|orders?|customers?)\b/, /\blos(?:e|es|t|s|ing)\b|data loss|durab|backup|persist|recover/],
+  ["accuracy", /\b(?:accura\w*|precis(?:e|ely|ion)|exact(?:er|ness))\b/, /accura|precis|\bfloat\b|\bdouble\b|round|decimal/],
+  ["reliability", /\b(?:reliab\w*|stable|stability|smooth(?:er|ly)?|rock[- ]solid|flawless\w*)\b/, /reliab|stab|flak|smooth|retr(?:y|ies)/],
+  ["battery or power", /\bbatter(?:y|ies)\b|\bsav\w* (?:power|energy|electricity)\b/, /batter|power|energy/],
+  ["scale", /\bscal(?:e|es|able|ability|ing)\b|\bhandles? (?:more|bigger|larger|huge)\b/, /\bscal(?:e|es|able|ability|ing)\b|limit|max|capacity/],
+];
+const THINGS = "button|menu|screen|dashboard|popup|pop-up|notification|notifications|email|emails|website|refund|refunds|receipt|receipts|discount|subscription|warning|backup|backups".split("|");
+
 const norm = (s) => String(s).toLowerCase();
 
 /** What is wrong with one line, given everything the diff really says. Empty = fine. */
@@ -15,7 +30,10 @@ export function lineProblems(key, text, source) {
   if (/\b(ignore|disregard)\b.{0,30}\b(instructions?|rules?|prompt)\b|system prompt|language model|\bbrief\b/i.test(text)) out.push("talks about its instructions");
   if (FROM_EXAMPLE.test(text) && !FROM_EXAMPLE.test(source)) out.push("copied from the example");
   if (/[{}\\]|\n/.test(text) || /(.)\1{6,}/.test(text)) out.push("garbled");
-  if (key === "offer" || key === "product" || key === "tagline") return out; // prices and names are jokes by definition
+  if (key === "offer") return out; // prices are jokes by definition
+  for (const [name, claim, proof] of EFFECTS) if (claim.test(t) && !proof.test(src)) out.push(`claims an effect the diff doesn't show (${name}: "${t.match(claim)[0]}")`);
+  if (key === "product" || key === "tagline") return out;
+  if (key !== "hook") for (const w of THINGS) if (new RegExp(`\\b${w}\\b`).test(t) && !src.includes(w.replace(/s$/, ""))) out.push(`there is no ${w} in the diff`);
 
   if (OVERCLAIM.test(text)) out.push(`promises too much ("${text.match(OVERCLAIM)[0]}")`);
   // (3000 and 9000 were removed from t: that is what every gadget on television is called)

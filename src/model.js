@@ -14,7 +14,7 @@ let child, ready, timer, busy = 0;
 
 async function start() {
   // the model gets a bare environment: nothing in it is worth stealing, and it stays that way
-  child = spawn(BIN, ["-m", FILE, "--host", "127.0.0.1", "--port", String(PORT), "-c", "8192", "-t", process.env.BPE_THREADS || "8", "--parallel", "2"],
+  child = spawn(BIN, ["-m", FILE, "--host", "127.0.0.1", "--port", String(PORT), "-c", "8192", "-t", process.env.BPE_THREADS || "8", "-tb", process.env.BPE_THREADS_BATCH || "8", "--parallel", "2"],
     { env: { PATH: process.env.PATH, LD_LIBRARY_PATH: path.dirname(BIN) }, stdio: "ignore" });
   const mine = child; let dead = null;
   mine.on("error", (e) => { dead = e; }); mine.on("exit", (c) => { dead ??= new Error(`the model stopped (${c})`); if (child === mine) child = ready = undefined; });

@@ -9,7 +9,7 @@ let state = null, current = null, turnedOn = false, busy = false, waiting = null
 
 const show = new Show({ say, onState(s) {
   $("#throw").disabled = s === "off" || s === "down" || s === "break";
-  $("#replay").disabled = s === "break";
+  $("#replay").disabled = s === "break" || busy;
   if (s === "idle" && waiting && !busy) { const id = waiting; waiting = null; setTimeout(() => interrupt(id), 900); }
 } });
 
@@ -47,6 +47,7 @@ async function open(id, opts = {}) {
     throw e;
   }
 }
+let greeted = false; // he only introduces himself once
 const pick = (id) => { if (busy) return; msg.textContent = ""; open(id, { play: true }).then(() => { if (matchMedia("(max-width: 860px)").matches) scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, () => {}); };
 
 function mark() {
@@ -93,7 +94,7 @@ function turnOn(quiet) {
   if (!current) return;
   turnedOn = true;
   if (quiet !== undefined) setMuted(quiet);
-  show.play();
+  show.play({ intro: !greeted }); greeted = true;
   $("#aim").focus({ preventScroll: true });
 }
 $("#turnon").onclick = () => turnOn(false);
@@ -124,8 +125,7 @@ addEventListener("keydown", (e) => {
 addEventListener("popstate", () => { const id = new URLSearchParams(location.search).get("e"); if (busy) return; if (id) open(id, { push: false }).catch(() => {}); else if (state?.now) put(state.now); });
 
 // ---------- a visitor's own commit ----------
-const STEPS = ["Waiting in line", "Reading the real diff", "Writing the pitch", "Recording the voice"];
-const NOTES = { queued: (j) => (j.ahead > 0 ? `${plural(j.ahead, "commit")} ahead of yours. Please hold.` : "You are next."), reading: () => "Fetching the diff from GitHub and checking it for risks.", writing: () => "The facts are ready in the fine print. A small local model is writing the pitch, then checking it for fibs.", voicing: () => "Buck is in the booth. He does his own reverb." };
+const NOTES = { queued: (j) => (j.ahead > 0 ? `${plural(j.ahead, "commit")} ahead of yours. The facts are already here.` : "You are next."), reading: () => "Fetching the diff from GitHub and checking it for risks.", writing: () => "The facts are ready in the fine print. A small local model is writing the pitch, then checking it for fibs.", voicing: () => "Buck is in the booth. He does his own reverb." };
 
 $("#pitch").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -136,27 +136,27 @@ $("#pitch").addEventListener("submit", async (e) => {
   let ok = false;
   try { const u = new URL(url); ok = u.protocol === "https:" && /^(www\.)?github\.com$/.test(u.host) && /^\/[^/]+\/[^/]+\/(pull\/\d+\/)?commits?\/[0-9a-f]{7,64}/i.test(u.pathname); } catch { /* not a link */ }
   if (!ok) return fail("That is not a GitHub commit link. Open a commit on GitHub and copy its address. It ends in /commit/ and a long code.");
-  busy = true; $("#sell").disabled = true; $("#sell").textContent = "Selling…";
+  busy = true; $("#sell").disabled = $("#replay").disabled = true; $("#sell").textContent = "Selling…";
   if (matchMedia("(max-width: 860px)").matches) scrollTo({ top: 0 });
   try {
-    show.breakCard(STEPS, 0, "Sending your commit to the studio.");
+    turnedOn = greeted = true; show.hypeStart(); $("#progress").textContent = "Sending your commit to the studio.";
     const { job } = await api("/api/pitch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) });
     let last = "", misses = 0, shown = false;
-    for (const end = Date.now() + 12 * 60e3; ; await new Promise((r) => setTimeout(r, 1000))) {
+    for (const end = Date.now() + 12 * 60e3; ; await new Promise((r) => setTimeout(r, shown ? 1000 : 200))) {
       if (Date.now() > end) throw new Error("This one is taking too long. Try a smaller commit, or come back in a few minutes.");
       let j;
       try { j = await api(`/api/jobs/${encodeURIComponent(job)}`); misses = 0; } catch (err) { if (err.status || ++misses > 4) throw err; continue; }
       if (j.state === "failed") throw new Error(clean(j.error, 240) || "The pitch did not work out. Try another commit.");
-      if (j.state === "done") { await open(j.episodeId, { play: true }); input.value = ""; break; }
+      if (j.state === "done") { await show.hypeEnd(); await open(j.episodeId, { play: true }); input.value = ""; break; }
       // the useful part is ready long before the jokes are
-      if (!shown && j.preview?.facts && j.preview.commit) { shown = true; renderFacts(facts, { ...j.preview, pitch: {} }); say("The facts are ready. The pitch is still being written."); }
+      if (!shown && j.preview?.facts && j.preview.commit) { shown = true; show.hypeFacts(j.preview); renderFacts(facts, { ...j.preview, pitch: {} }); say(`${clean(j.preview.commit.author, 60)} pushed! The facts are ready. The pitch is still being written.`); }
       const note = NOTES[j.state]?.(j) ?? "Working on it.";
-      if (note !== last) { show.breakCard(STEPS, ["queued", "reading", "writing", "voicing"].indexOf(j.state), last = note); say(note); }
+      if (note !== last) { $("#progress").textContent = last = note; }
     }
   } catch (err) {
-    show.endBreak(); fail(err.message);
+    if (current) { show.load(current); renderFacts(facts, current); } show.endBreak(); fail(err.message);
   } finally {
-    busy = false; $("#sell").textContent = "Sell it";
+    busy = false; $("#replay").disabled = false; $("#sell").textContent = "Sell it"; $("#progress").textContent = "";
     refresh().catch(() => { $("#sell").disabled = false; });
   }
 });
@@ -200,4 +200,5 @@ async function interrupt(id) {
 }
 
 setMuted(store.get("bpe.muted") === "1", false);
+api("/hype/hype.json").then((t) => show.stock(t), () => {});
 boot().then(poke);

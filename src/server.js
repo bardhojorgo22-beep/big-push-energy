@@ -4,6 +4,7 @@ import { createReadStream } from "node:fs";
 import path from "node:path";
 import { Limits, Gate } from "./limits.js";
 import { Studio } from "./studio.js";
+import { Meter } from "./meter.js";
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".json": "application/json", ".wav": "audio/wav", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8", ".webmanifest": "application/manifest+json" };
 const SAFE = {
@@ -50,17 +51,18 @@ export function createApp({ studio, limits = new Limits(), publicDir = path.reso
         return r.error ? json(res, r.code ?? 400, { error: r.error }) : json(res, 202, { job: r.job });
       }
       if (!get) return json(res, 405, { error: "This channel only plays." });
-      if (p === "/api/state") return json(res, 200, { ...(await studio.state()), live: { enabled: studio.live, leftToday: limits.leftToday() } });
+      if (p === "/api/state") return json(res, 200, { ...(await studio.state()), live: { enabled: studio.live && !(studio.meter?.spent() >= studio.meter?.visitorCap), leftToday: limits.leftToday() } });
       if ((m = /^\/api\/episodes\/([a-z0-9-]{4,40})$/.exec(p))) { const e = await studio.episode(m[1]); return e ? json(res, 200, e) : json(res, 404, { error: "That rerun is gone." }); }
       if ((m = /^\/api\/jobs\/([a-z0-9-]{4,40})$/.exec(p))) { const j = studio.job(m[1]); return j ? json(res, 200, j) : json(res, 404, { error: "That order got lost." }); }
       if ((m = /^\/audio\/([a-z0-9-]{4,40})\.wav$/.exec(p))) return file(req, res, await studio.audioFile(m[1]), "public, max-age=31536000, immutable");
       if (p === "/api/events") {
+        if (studio.meter?.spent() >= studio.meter?.visitorCap) return res.writeHead(204, SAFE).end(); // 204 tells the browser not to call back: an open line keeps the meter running
         if (listeners.size >= 100) return json(res, 503, { error: "The switchboard is full." });
         res.writeHead(200, { ...SAFE, "content-type": "text/event-stream", "cache-control": "no-store" }); res.write("retry: 10000\n\n"); listeners.add(res);
         const beat = setInterval(() => res.write(": on air\n\n"), 25_000), end = setTimeout(() => res.end(), 10 * 60_000);
         res.on("close", () => { clearInterval(beat); clearTimeout(end); listeners.delete(res); }); return;
       }
-      if (p === "/healthz") return json(res, 200, { ok: true });
+      if (p === "/healthz") return json(res, 200, { ok: true, ...(studio.meter ? { dollars: +studio.meter.spent().toFixed(4) } : {}) });
       const full = path.normalize(path.join(publicDir, p === "/" ? "index.html" : decodeURIComponent(p)));
       if (!full.startsWith(publicDir + path.sep) || full.includes("\0")) return json(res, 404, { error: "Nothing on this channel." });
       return await file(req, res, full, p === "/" ? "no-cache" : "public, max-age=300");
@@ -75,6 +77,8 @@ if (import.meta.main ?? process.argv[1]?.endsWith("server.js")) {
   const studio = new Studio(); await studio.open();
   const env = (k, d) => (process.env[k] ? +process.env[k] : d);
   const limits = new Limits({ everyoneDay: env("BPE_PITCHES_A_DAY", 10), total: env("BPE_PITCHES_TOTAL", Infinity), file: path.join(studio.data, "limits.json") });
+  // The money guard is only for a machine that costs money: set BPE_SPEND_CAP (dollars) to switch it on.
+  if (process.env.BPE_SPEND_CAP) studio.meter = new Meter({ file: path.join(studio.data, "meter.json"), before: env("BPE_SPENT_BEFORE", 0), visitorCap: env("BPE_SPEND_CAP"), modelCap: env("BPE_SPEND_CAP") + 0.12 }).start();
   const app = createApp({ studio, limits }); app.requestTimeout = 20_000;
   app.listen(+(process.env.PORT || 8080), process.env.HOST || "0.0.0.0", () => console.log("THE PUSH CHANNEL is on air, port", app.address().port));
   for (const s of ["SIGTERM", "SIGINT"]) process.on(s, async () => { await studio.close(); process.exit(0); });

@@ -9,6 +9,7 @@ const MOODS = {
   yell: { speed: 1.24, pitch: 1.07, drive: 3.2, gain: 1, room: 0.16, gap: 0.16 },
   normal: { speed: 1.26, pitch: 1.03, drive: 2.0, gain: 0.86, room: 0.08, gap: 0.15 },
   whisper: { speed: 1.14, pitch: 0.97, drive: 1.2, gain: 0.6, room: 0.03, gap: 0.2 },
+  yo: { speed: 0.62, pitch: 1.1, drive: 3.4, gain: 1, room: 0.2, gap: 0.05 },
   legal: { speed: 1.62, pitch: 1.05, drive: 1.6, gain: 0.62, room: 0, gap: 0.15 },
 };
 
@@ -92,8 +93,9 @@ export function wav(samples) {
 export async function speak(lines, file) {
   const tts = await loadVoice(), parts = []; let at = 0.15 * RATE | 0; const timed = [];
   for (const line of lines) {
+    if (line.hold) { timed.push({ ...line, start: +(at / RATE).toFixed(2), end: +(at / RATE + line.hold).toFixed(2) }); at += line.hold * RATE | 0; continue; }
     const m = MOODS[line.mood] ?? MOODS.normal;
-    const raw = await tts.generate(spoken(line.text), { voice: VOICE, speed: m.speed });
+    const raw = await tts.generate(line.say ?? spoken(line.text), { voice: VOICE, speed: m.speed });
     const clip = studio(resample(trim(raw.audio), m.pitch), m);
     parts.push([at, clip]);
     timed.push({ ...line, start: +(at / RATE).toFixed(2), end: +((at + clip.length) / RATE).toFixed(2) });

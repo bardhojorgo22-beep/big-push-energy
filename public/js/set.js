@@ -142,6 +142,7 @@ export function customers(n, unhappy) {
 export function stickerLines(ep) {
   const f = ep.facts, stop = f.verdict === "stop", calm = f.verdict === "calm";
   const count = `${f.additions >= f.deletions ? "+" : "-"}${plural(Math.max(f.additions, f.deletions), "line")}!`;
+  if (ep.hype) return ["Yo!", "Who dis?", "Live!", "Hot!", "Wow!", "Hold on!"];
   if (stop) return ["Recall!", count, "But wait!", plural(f.risks.length, "warning") + "!", "Read it first!", "No refunds!"];
   if (calm) return ["Meh!", count, "It's fine", plural(f.filesChanged, "file") + "!", "Whatever", "Bye!"];
   return ["New!", count, "But wait!", plural(f.filesChanged, "file") + "!", f.risks.length ? "Check it!" : "Wow!", "Act now!"];
