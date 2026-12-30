@@ -171,7 +171,7 @@ button { cursor: pointer; }
   .sheet { margin: 0; padding: 17px 16px 22px; }
   .guide button { grid-template-columns: 1fr auto; } .guide .t { grid-column: 1 / -1; }
 }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 code.in { font: .88em ui-monospace, Consolas, monospace; background: #f1f3f6; border-radius: 3px; padding: .1em .3em; overflow-wrap: anywhere; }
 .progress:not(:empty) { margin-top: 6px; font-weight: 700; color: #fff; }

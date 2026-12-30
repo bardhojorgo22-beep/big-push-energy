@@ -140,7 +140,7 @@ export function customers(n, unhappy) {
 
 /** Short stickers for the pitch, from the real numbers. */
 export function stickerLines(ep) {
-  const f = ep.facts, stop = f.verdict === "stop", calm = f.verdict === "calm";
+  const f = ep.facts, stop = f.verdict === "stop", calm = f.verdict === "calm" && f.additions + f.deletions <= 6;
   const count = `${f.additions >= f.deletions ? "+" : "-"}${plural(Math.max(f.additions, f.deletions), "line")}!`;
   if (ep.hype) return ["Yo!", "Who dis?", "Live!", "Hot!", "Wow!", "Hold on!"];
   if (stop) return ["Recall!", count, "But wait!", plural(f.risks.length, "warning") + "!", "Read it first!", "No refunds!"];

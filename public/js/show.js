@@ -96,7 +96,7 @@ export class Show {
   /** An offer that ends in ten seconds, forever. */
   countdown(t) {
     const left = 9 - Math.floor(t % 10); if (left === this.left) return; this.left = left;
-    const again = left === 9 && t > 5, g = s("g", { transform: "translate(12 102)" }), inner = s("g", {}, s("rect", { width: 122, height: 40, fill: "#14082e", stroke: "#ffd400", "stroke-width": 3 }));
+    const again = left === 9 && t > 5, g = s("g", { transform: "translate(12 130)" }), inner = s("g", {}, s("rect", { width: 122, height: 40, fill: "#14082e", stroke: "#ffd400", "stroke-width": 3 }));
     const say = (text, y, size, fill) => { const l = lettering(text, { size, width: 110, fill, edge: "none" }); l.setAttribute("transform", `translate(61 ${y})`); inner.append(l); };
     say(again ? "Extended!" : "Offer ends in", 11, 10, "#fff"); say(`00:0${left}`, 27, 17, left < 4 ? "#ff5a4a" : "#ffd400"); g.append(inner); this.clock.replaceChildren(g);
     if (again) this.boing(inner);
