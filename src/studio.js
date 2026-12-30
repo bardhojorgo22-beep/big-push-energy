@@ -45,7 +45,9 @@ export class Studio {
   async state() {
     const listed = this.index.filter((e) => e.source === "watch" && !e.private).slice(0, 20).map(({ private: _, ...e }) => e);
     const links = await this.#links();
-    return { now: listed[0] ? await this.episode(listed[0].id) : null, episodes: listed, samples: this.sampleList,
+    // a fresh push opens the show; after half an hour a first-time visitor gets the best sample instead, and the push is a rerun
+    const fresh = listed[0] && (!this.sampleList.length || Date.now() - Date.parse(listed[0].createdAt) < 30 * 60_000);
+    return { now: fresh ? await this.episode(listed[0].id) : null, episodes: listed, samples: this.sampleList,
       status: { github: !!links.github, slack: !!links.slack && !!this.config.slackChannel, watching: this.config.watch.filter((w) => !w.private).map((w) => w.repo) } };
   }
   async #links() {

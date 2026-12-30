@@ -79,3 +79,10 @@ test("the Slack bot connector is found, and preferred over posting as a person",
   await new Promise((r) => s.listen(0, "127.0.0.1", r)); base = `http://127.0.0.1:${s.address().port}`;
   try { assert.match((await listConnectors({ gateway: base, fresh: true })).slack, /slack_bot\/b/); } finally { s.closeAllConnections(); s.close(); }
 });
+test("a fresh push opens the page; an old one leaves it to the samples", async () => {
+  const x = await studio({}); try {
+    const id = "watchedepisode1"; await fs.writeFile(path.join(x.s.data, "episodes", `${id}.json`), JSON.stringify({ id })); const e = { id, source: "watch", commit: analyzed.commit };
+    x.s.index = [{ ...e, createdAt: new Date().toISOString() }]; assert.equal((await x.s.state()).now.id, id);
+    x.s.index = [{ ...e, createdAt: new Date(Date.now() - 3600e3).toISOString() }]; const s = await x.s.state(); assert.equal(s.now, null); assert.equal(s.episodes.length, 1);
+  } finally { await x.end(); }
+});
