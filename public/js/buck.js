@@ -95,6 +95,7 @@ const HEAD = `
   <g data-n="tache"><path d="M0-51C-14-57-32-54-43-42-52-32-62-33-64-44-76-28-62-10-42-17-24-22-12-28 0-35 12-28 24-22 42-17 62-10 76-28 64-44 62-33 52-32 43-42 32-54 14-57 0-51Z" fill="${FUR}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="M-52-24Q-34-24-12-42M52-24Q34-24 12-42" stroke="#8a4b1c" stroke-width="3" fill="none" stroke-linecap="round"/></g>
   <path data-n="browl" d="M-20-6Q0-16 20-3L18 7Q0-5-19 5Z" fill="${FUR}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path data-n="browr" d="M20-6Q0-16-20-3L-18 7Q0-5 19 5Z" fill="${FUR}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
   <g data-n="sweat" fill="#9fe4ff" stroke="#1c6fb0" stroke-width="2.500"><path data-drop="0" d="M-46-100c-6 9-7 14 0 15 7-1 6-6 0-15z"/><path data-drop="1" d="M48-108c-6 9-7 14 0 15 7-1 6-6 0-15z"/><path data-drop="2" d="M-6-122c-5 8-6 12 0 13 6-1 5-5 0-13z"/></g>
+  <g data-n="sign" display="none" transform="translate(0 -142)"><g data-n="board"><path d="M-46-22L-26 6M46-22L26 6M-46-14H46" stroke="${INK}" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M-46-22L-26 6M46-22L26 6M-46-14H46" stroke="#c8cede" stroke-width="3.500" fill="none" stroke-linecap="round"/><rect x="-90" y="-84" width="180" height="66" rx="3" fill="#fffef4" stroke="${INK}" stroke-width="5"/><rect x="-84" y="-78" width="168" height="54" fill="none" stroke="#e0162b" stroke-width="3"/><g fill="#ffd400" stroke="${INK}" stroke-width="2.500"><circle cx="-90" cy="-84" r="6"/><circle cx="90" cy="-84" r="6"/><circle cx="-90" cy="-18" r="6"/><circle cx="90" cy="-18" r="6"/></g></g></g>
   <g data-n="wig"><g transform="translate(0 -9)">
     <path d="M-62-70C-84-84-92-116-80-138-104-150-98-190-70-196-66-226-26-238-4-222 26-244 72-226 74-198 104-192 104-152 82-138 94-116 84-84 62-70 66-92 60-108 50-114 30-104 14-112 6-122-6-106-34-102-50-114-60-108-66-92-62-70Z" fill="${HAIR}" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>
     <path d="M-80-138C-66-132-54-136-46-148M-70-196C-52-198-40-188-38-172M-4-222C8-212 10-196 0-184M74-198C56-198 46-188 46-172M82-138C68-134 56-138 50-150M-50-114C-40-124-36-134-38-146M6-122C16-134 32-136 44-130" fill="none" stroke="${HAIR_DARK}" stroke-width="5" stroke-linecap="round"/>
@@ -136,6 +137,10 @@ export function makeBuck() {
   root.querySelectorAll("[data-arm]").forEach((a) => { const o = { g: a }; a.querySelectorAll("[data-n]").forEach((e) => (o[e.dataset.n] = e)); o.hands = [...a.querySelectorAll("[data-hand]")]; arms[a.dataset.arm] = o; });
   n.tag.append(lettering("Buck", { size: 12, width: 40, fill: INK, edge: "none" }));
   n.tag.setAttribute("transform", "translate(0 4)");
+
+  // what the hair was hiding: he rents out his head
+  const ad = lettering("Your ad here", { size: 25, width: 154, fill: "#e0162b", edge: "none" }), rate = lettering("Low rates, high forehead", { size: 11, width: 154, fill: INK, edge: "none" });
+  ad.setAttribute("transform", "translate(0 -58)"); rate.setAttribute("transform", "translate(0 -35)"); n.board.append(ad, rate);
 
   // string lights over the shoulders of the sweater
   const bulbs = [[-52, 36], [-28, 50], [0, 55], [28, 50], [52, 36]].map(([x, y], i) => s("ellipse", { cx: x, cy: y + 6, rx: 4.6, ry: 6.5, fill: ["#ffd400", "#ff2f92", "#2ee6ff", "#ff5a1f", "#7dff4a"][i], stroke: INK, "stroke-width": 2 }));
@@ -189,8 +194,8 @@ export function makeBuck() {
       if (small) { const b = lettering(small, { marker: true, size: 15, width: 168, fill: "#d3122a" }); b.setAttribute("transform", "translate(0 40)"); g.append(b); }
       n.card.replaceChildren(g);
     },
-    wigOff(dir = 1) { if (!wig.on) return; wig.on = false; Object.assign(wig, { vx: 190 * dir, vy: -330, va: 260 * dir }); },
-    wigOn() { Object.assign(wig, { on: true, x: 0, y: 0, a: 0, vx: 0, vy: 0, va: 0 }); },
+    wigOff(dir = 1) { if (!wig.on) return; wig.on = false; show(n.sign, true); Object.assign(wig, { vx: 190 * dir, vy: -330, va: 260 * dir }); },
+    wigOn() { show(n.sign, false); Object.assign(wig, { on: true, x: 0, y: 0, a: 0, vx: 0, vy: 0, va: 0 }); },
     /** true while a loose wig is still flying */
     get flying() { return !wig.on && wig.y < 420; },
     update(dt, still) {

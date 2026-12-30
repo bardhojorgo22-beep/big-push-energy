@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { clean, fileUrl, githubUrl } from "../public/js/dom.js";
-import { captionsFor } from "../public/js/show.js";
+import { captionsFor, headPart } from "../public/js/show.js";
 import { splitPrice, mainKind } from "../public/js/set.js";
 import { balance, drawable } from "../public/js/letters.js";
 
@@ -29,6 +29,16 @@ test("captions stay inside their line, in order, and lose no words", () => {
   assert.equal(caps.filter((c) => c.start < 4.999).map((c) => c.text).join(" "), lines[0].text);
   assert.ok(caps.every((c, i) => c.end > c.start && c.text.length <= 40 && (!i || c.start >= caps[i - 1].end - 1e-6)));
   assert.ok(Math.abs(caps.at(-1).end - 8) < 1e-6);
+});
+test("the billboard can only be hit once the hair is gone", () => {
+  assert.equal(headPart(0, -200, true), "wig");
+  assert.equal(headPart(0, -200, false), "sign");
+  assert.equal(headPart(80, -170, false), "sign");
+  for (const on of [true, false]) { assert.equal(headPart(0, -60, on), "face"); assert.equal(headPart(150, -200, on), null); assert.equal(headPart(0, 60, on), null); }
+});
+test("the receipt's barcode does not restyle the full-screen cards", () => {
+  const css = readFileSync(new URL("../public/style.css", import.meta.url), "utf8"), show = readFileSync(new URL("../public/js/show.js", import.meta.url), "utf8");
+  for (const [, kind] of show.matchAll(/this\.card\("(\w+)"/g)) assert.doesNotMatch(css, new RegExp("(^|[},])\\s*\\." + kind + "\\b", "m"), kind);
 });
 test("price is split into the big number and the rest", () => {
   assert.deepEqual(splitPrice("ONLY $0.00 PLUS TECHNICAL DEBT"), { big: "$0.00", before: "ONLY", after: "PLUS TECHNICAL DEBT" });
