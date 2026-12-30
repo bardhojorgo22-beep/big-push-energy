@@ -2,6 +2,8 @@
 
 **Someone pushed code. Buck Pushwell is already yelling about it.**
 
+### [Turn on the TV: big-push-energy-casod.sprites.app](https://big-push-energy-casod.sprites.app)
+
 ![Buck Pushwell, hit by foam spears, selling a commit](docs/spears.jpg)
 
 BIG PUSH ENERGY is an agent that lives on a [Fly.io Sprite](https://fly.io/sprites). It watches GitHub pushes, works out what
@@ -15,8 +17,9 @@ Built for Fly.io [Hack-mas 2026](https://fly.io/hackmas). His sweater is knitted
 
 ## Try it
 
-Open the page, press **Turn on the TV**, change channels, throw things. Then paste a link to any public GitHub commit.
-The facts take seconds, Buck takes a minute or two.
+Open [the page](https://big-push-energy-casod.sprites.app), press **Turn on the TV**, change channels, throw things. Then paste a link to any public GitHub commit.
+He yells the author's name in about a second, the facts follow, and his own pitch takes about a minute and a half. No sign-up.
+The live demo runs on one dollar, so it makes 8 new pitches a day. The five sample channels always work.
 
 ## How it works
 
@@ -35,7 +38,7 @@ git push ──> /hook (a doorbell) ──> GitHub connector: what really change
 - **Buck may exaggerate feelings, not facts.** Every line is checked twice: plain code looks for numbers, names and technologies that aren't in
   the diff, then the model rereads its own lines as a strict fact checker. Lines that fail are replaced. It isn't perfect: trust the fine print.
 - **Free and local.** The writer is Qwen3.5-4B through llama.cpp, the voice is Kokoro-82M. Both run on the Sprite. No AI account, no AI key.
-- **It sleeps.** The model only stays in memory while it is needed, and the page hangs up its live connection after 3 quiet minutes, so the Sprite can nap.
+- **It sleeps.** The model only stays in memory while it is needed (loaded, not mapped: a Sprite's dynamic memory [throws mapped files out](DEVLOG.md)), and the page hangs up its live connection after 3 quiet minutes, so the Sprite can nap.
 
 ## No secrets on the Sprite
 

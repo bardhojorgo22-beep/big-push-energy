@@ -1,6 +1,6 @@
 import http from "node:http";
 import fs from "node:fs/promises";
-import { createReadStream } from "node:fs";
+import { createReadStream, readFileSync } from "node:fs";
 import path from "node:path";
 import { Limits, Gate } from "./limits.js";
 import { Studio } from "./studio.js";
@@ -12,7 +12,11 @@ const SAFE = {
   "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY", "permissions-policy": "camera=(), microphone=(), geolocation=()",
 };
 
+/** Which commit is running, as deploy.sh wrote it down: read once at start, so a forgotten restart shows. */
+function readVersion(data) { try { return /^[0-9a-f]{7,40}/.exec(readFileSync(path.join(data, "version"), "utf8"))?.[0]; } catch { return undefined; } }
+
 export function createApp({ studio, limits = new Limits(), publicDir = path.resolve("public"), trustProxy = !!process.env.BPE_TRUST_PROXY }) {
+  const version = readVersion(studio.data);
   const cheap = new Gate(240, 60_000), bell = new Gate(20, 60_000), listeners = new Set();
   studio.onEpisode = (e) => { if (e.source === "watch") for (const r of listeners) r.write(`event: episode\ndata: ${JSON.stringify({ id: e.id })}\n\n`); };
 
@@ -62,9 +66,13 @@ export function createApp({ studio, limits = new Limits(), publicDir = path.reso
         const beat = setInterval(() => res.write(": on air\n\n"), 25_000), end = setTimeout(() => res.end(), 10 * 60_000);
         res.on("close", () => { clearInterval(beat); clearTimeout(end); listeners.delete(res); }); return;
       }
-      if (p === "/healthz") return json(res, 200, { ok: true, ...(studio.meter ? { dollars: +studio.meter.spent().toFixed(4) } : {}) });
+      if (p === "/healthz") return json(res, 200, { ok: true, ...(version ? { version } : {}), ...(studio.meter ? { dollars: +studio.meter.spent().toFixed(4) } : {}) });
       const full = path.normalize(path.join(publicDir, p === "/" ? "index.html" : decodeURIComponent(p)));
       if (!full.startsWith(publicDir + path.sep) || full.includes("\0")) return json(res, 404, { error: "Nothing on this channel." });
+      if (p === "/" && /^https:\/\/[\w.-]+$/.test(studio.config?.tvUrl ?? "")) { // share cards need a full address
+        const page = (await fs.readFile(full, "utf8")).replace('content="/og.jpg"', `content="${studio.config.tvUrl}/og.jpg"`);
+        res.writeHead(200, { ...SAFE, "content-type": TYPES[".html"], "cache-control": "no-cache", "content-length": Buffer.byteLength(page) }); return res.end(req.method === "HEAD" ? undefined : page);
+      }
       return await file(req, res, full, p === "/" ? "no-cache" : "public, max-age=300");
     } catch (e) {
       if (!(e instanceof URIError)) console.error("request failed:", e.message);

@@ -23,16 +23,20 @@ url() { sp url -o "$ORG" "$S" | grep -oE 'https://[^ ]+' | head -1; }
 check() {
   say "Checking, nothing is changed"
   command -v "$FLY" >/dev/null || die "flyctl is not installed"
-  "$FLY" auth whoami >/dev/null 2>&1 || die "not signed in: run '$FLY auth login'"
-  "$FLY" orgs list 2>/dev/null | grep -qw -- "$ORG" || die "the organization '$ORG' is not in '$FLY orgs list'"
+  if [ -n "${FLY_API_TOKEN:-}" ]; then # a token for one organization: it can't answer "who am I", so ask for something it may see
+    sp list -o "$ORG" >/dev/null || die "Fly.io does not accept the token for '$ORG'"
+  else
+    "$FLY" auth whoami >/dev/null 2>&1 || die "not signed in: run '$FLY auth login', or set FLY_API_TOKEN"
+    "$FLY" orgs list 2>/dev/null | grep -qw -- "$ORG" || die "the organization '$ORG' is not in '$FLY orgs list'"
+  fi
   [ -z "$(git status --porcelain)" ] || die "there are uncommitted changes"
   git fetch -q origin && [ "$(git rev-parse HEAD)" = "$(git rev-parse '@{u}')" ] || die "this commit is not on GitHub yet"
   [[ -z ${WATCH:-} || $WATCH =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "WATCH must be one repo, like me/my-repo"
   [[ -z ${SLACK_CHANNEL:-} || $SLACK_CHANNEL =~ ^[CG][A-Z0-9]{6,}$ ]] || die "SLACK_CHANNEL must be the channel's ID, like C0123456"
   [ -n "${WATCH:-}" ] || echo "note: WATCH is empty, so no pushes will be watched"
   [ -n "${SLACK_CHANNEL:-}" ] || echo "note: SLACK_CHANNEL is empty, so nothing goes to Slack"
-  node --test </dev/null >/tmp/bpe-tests.txt 2>&1 || die "tests fail, see /tmp/bpe-tests.txt"
-  grep -E '^ℹ (pass|fail)' /tmp/bpe-tests.txt; echo "ready: $(git log --oneline | head -1)"
+  env -u FLY_API_TOKEN node --test </dev/null >/tmp/bpe-tests.txt 2>&1 || die "tests fail, see /tmp/bpe-tests.txt"
+  grep -E '^(ℹ|#) (pass|fail) ' /tmp/bpe-tests.txt; echo "ready: $(git log --oneline | head -1)"
 }
 
 # GitHub's permission covers every repo of the account. Fly's gateway narrows it to the one we watch, and Slack to posting.
@@ -42,7 +46,7 @@ lock() {
   WATCH=${WATCH:-} LABEL=$LABEL node -e '
     const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")), all = Array.isArray(j) ? j : j.connections ?? j.data ?? [], { WATCH, LABEL } = process.env;
     for (const c of all) {
-      const allowed_endpoints = c.provider === "github" ? [WATCH ? `/repos/${WATCH}/*` : "/none"] : c.provider === "slack" ? ["/chat.postMessage"] : null;
+      const allowed_endpoints = c.provider === "github" ? [WATCH ? `/repos/${WATCH}/*` : "/none"] : /^slack(_bot)?$/.test(c.provider) ? ["/chat.postMessage"] : null;
       if (allowed_endpoints) console.log(c.id + "\t" + JSON.stringify({ access_policy: { sprite_labels: [LABEL], allowed_endpoints } }));
     }' "$T/conns.json" > "$T/lock.tsv"
   [ -s "$T/lock.tsv" ] || { [ -z "${WATCH:-}${SLACK_CHANNEL:-}" ] || die "no GitHub or Slack connector found; add them in the Fly.io dashboard"; echo "no connectors yet"; return; }
@@ -63,18 +67,20 @@ push() {
   say "Sending the code"
   git archive --format=tar.gz -o "$T/app.tgz" HEAD
   sp file push -o "$ORG" -s "$S" "$T/app.tgz" /tmp/app.tgz
-  on -- sh -c "mkdir -p $APP/data && tar xzf /tmp/app.tgz -C $APP && rm /tmp/app.tgz"
+  on -- sh -c "mkdir -p $APP/data && tar xzf /tmp/app.tgz -C $APP" # /tmp/app.tgz stays: it belongs to root there
   URL=$(url); [ -n "$URL" ] || die "the Sprite has no address"
   WATCH=${WATCH:-} SLACK_CHANNEL=${SLACK_CHANNEL:-} URL=$URL node -e '
     const e = process.env; console.log(JSON.stringify({ watch: e.WATCH ? [{ repo: e.WATCH }] : [], slackChannel: e.SLACK_CHANNEL || null, tvUrl: e.URL }, null, 2))' > "$T/config.json"
+  git rev-parse --short HEAD > "$T/version"; sp file push -o "$ORG" -s "$S" "$T/version" "$APP/data/version"
   sp file push -o "$ORG" -s "$S" "$T/config.json" "$APP/data/config.json"
 }
 
 serve() {
   say "Going on air"
   sp services register -o "$ORG" "$S" http --port 8080 --protocol http --restart always --cwd "$APP" \
-    --env BPE_TRUST_PROXY=1 --env BPE_THREADS=4 --env BPE_BUDGET_MS=45000 --env BPE_HARD_MS=90000 --env BPE_SPEND_CAP="$SPEND_CAP" --env BPE_SPENT_BEFORE="${SPENT_BEFORE:-0.05}" \
+    --env BPE_TRUST_PROXY=1 --env BPE_THREADS=4 --env BPE_BUDGET_MS=45000 --env BPE_HARD_MS=150000 --env BPE_SPEND_CAP="$SPEND_CAP" --env BPE_SPENT_BEFORE="${SPENT_BEFORE:-0.05}" \
     --env BPE_PITCHES_A_DAY="${PITCHES_A_DAY:-8}" --env BPE_PITCHES_TOTAL="${PITCHES_TOTAL:-30}" --env TRANSFORMERS_OFFLINE=1 -- node src/server.js
+  sp services restart -o "$ORG" "$S" http || die "the new code is there, but the old one is still running" # registering the same service again changes nothing
   sp config update -o "$ORG" "$S" --url-auth public
 }
 
@@ -82,6 +88,7 @@ smoke() {
   say "Testing the real address"
   local u id; u=$(url)
   for i in $(seq 20); do curl -fsS -m 10 "$u/healthz" 2>/dev/null && break; [ "$i" = 20 ] && die "it does not answer at $u"; sleep 3; done; echo
+  [ "$DO" != update ] || curl -fsS -m 10 "$u/healthz" | grep -q "\"$(git rev-parse --short HEAD)\"" || die "the old version is still answering"
   curl -fsS -m 20 "$u/" | grep -q "Big Push Energy" || die "the page is wrong"
   id=$(curl -fsS -m 20 "$u/api/state" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);console.error("status:",JSON.stringify(j.status),JSON.stringify(j.live));console.log(j.samples[0].id)})')
   [ "$(curl -s -m 30 -o /dev/null -w '%{http_code}' "$u/audio/$id.wav")" = 200 ] || die "the sample has no sound"
@@ -105,6 +112,11 @@ case $DO in
     echo "Next: add $(url)/hook as a push webhook on ${WATCH:-the watched repo} (no secret: it is only a doorbell)." ;;
   update) check; exists || die "there is no Sprite yet: use 'up'"; push; serve; smoke ;;
   test) smoke ;;
+  why) # times one pitch on the Sprite, without touching the running show
+    [[ ${2:-} =~ ^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/commit/[0-9a-f]{7,40}$ ]] || die "give the link of a public commit"
+    sp file push -o "$ORG" -s "$S" scripts/why.mjs "$APP/scripts/why.mjs" >/dev/null
+    T1=${THREADS:-4}; on --timeout 5m -- sh -c "cd $APP && BPE_LLAMA_PORT=8098 BPE_THREADS=$T1 node scripts/why.mjs $2"; sp usage -o "$ORG" "$S" --start 1h ;;
+  logs) sp logs -o "$ORG" --service http --no-tail "$S" | tail -"${2:-60}" ;;
   usage) sp usage -o "$ORG" "$S" --start 7d; sp spend-limit -o "$ORG" "$S" ;;
   limit) [[ ${2:-} =~ ^0\.[0-9]{1,2}$ ]] || die "give an amount under one dollar, like 0.60"; sp spend-limit set -o "$ORG" "$S" "$2" ;;
   off) sp config update -o "$ORG" "$S" --url-auth sprite; sp stop -o "$ORG" "$S"; echo "Off air. Nothing was deleted; '$0 on' brings it back." ;;

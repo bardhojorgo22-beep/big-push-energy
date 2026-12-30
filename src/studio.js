@@ -20,6 +20,9 @@ function stayAwake() { execFile("sprite-env", ["keep-awake", "--for", "3m"], { t
 /** The writer needs about 3 GB. If nobody is waiting for it, it leaves before the voice comes in. */
 async function restWriter() { (await import("./model.js")).stopModel(); }
 
+/** What the writer went through, for the log: which lines were refused, never what they said. */
+const note = (m) => console.log(`pitch: ${/^(try \d+: \S+|fact check|model: .{0,60})/.exec(m)?.[0] ?? "?"} ${[...m.matchAll(/"?(product|tagline|hook|reveal|demo|but_wait|offer)"?: ?/g)].map((x) => x[1]).join(" ")}`);
+
 export class Studio {
   constructor({ data = process.env.BPE_DATA || path.resolve("data"), samples = path.resolve("samples"), config, parts = {} } = {}) {
     Object.assign(this, { data, samplesDir: samples, config, waiting: [], jobs: new Map(), onEpisode: () => {}, live: true });
@@ -40,12 +43,14 @@ export class Studio {
   }
   async close() { const { stopModel } = await import("./model.js"); stopModel(); }
 
-  #card(e) { return { id: e.id, commit: e.commit, verdict: e.facts.verdict, product: e.pitch.product, source: e.source, createdAt: e.createdAt, private: !!e.private }; }
+  #card(e) { return { id: e.id, commit: e.commit, verdict: e.facts.verdict, product: e.pitch.product, source: e.source, createdAt: e.createdAt, private: !!e.private, writer: e.pitch.writer }; }
 
   async state() {
-    const listed = this.index.filter((e) => e.source === "watch" && !e.private).slice(0, 20).map(({ private: _, ...e }) => e);
+    const listed = this.index.filter((e) => e.source === "watch" && !e.private).slice(0, 20).map(({ private: _, writer: __, ...e }) => e);
     const links = await this.#links();
-    return { now: listed[0] ? await this.episode(listed[0].id) : null, episodes: listed, samples: this.sampleList,
+    // a fresh push opens the show; after half an hour a first-time visitor gets the best sample instead, and the push is a rerun
+    const fresh = listed[0] && (!this.sampleList.length || Date.now() - Date.parse(listed[0].createdAt) < 30 * 60_000);
+    return { now: fresh ? await this.episode(listed[0].id) : null, episodes: listed, samples: this.sampleList,
       status: { github: !!links.github, slack: !!links.slack && !!this.config.slackChannel, watching: this.config.watch.filter((w) => !w.private).map((w) => w.repo) } };
   }
   async #links() {
@@ -67,17 +72,22 @@ export class Studio {
     let target; try { target = this.parts.github.parseCommitUrl(link); } catch (e) { return { code: 400, error: e.message }; }
     const key = `${target.owner}/${target.repo}@${target.sha}`.toLowerCase();
     const broke = this.meter?.spent() >= this.meter?.visitorCap;
-    const known = [...this.jobs.values()].find((j) => j.key === key && !j.private && j.state !== "failed") ?? this.#aired(target);
-    if (known) return { job: known.id };
+    const known = [...this.jobs.values()].findLast((j) => j.key === key && !j.private && j.state !== "failed") ?? this.#aired(target);
+    if (known && !this.#worthAnotherGo(known, broke)) return { job: known.id };
     if (broke) return { code: 503, error: "Buck has shouted his way through the whole budget: this demo runs on one dollar. The sample channels still work!" };
-    if (this.waiting.length >= MAX_WAITING) return { code: 429, error: "All our operators are busy! Try again in a minute." };
-    const no = take(); if (no) return { code: 429, error: no };
+    if (this.waiting.length >= MAX_WAITING) return known ? { job: known.id } : { code: 429, error: "All our operators are busy! Try again in a minute." };
+    const no = take(); if (no) return known ? { job: known.id } : { code: 429, error: no };
     return { job: this.#queue({ key, refund, source: "visitor", fetch: () => this.parts.github.readPublicCommit(link) }).id };
   }
   /** the same commit twice costs nothing: hand back the pitch that was already made */
   #aired({ owner, repo, sha }) {
     const e = [...this.index, ...(this.sampleCommits ?? [])].find((x) => !x.private && x.commit.repo.toLowerCase() === `${owner}/${repo}`.toLowerCase() && x.commit.sha.startsWith(sha.toLowerCase()));
     if (!e) return null; const j = { id: newId(), key: "", state: "done", episodeId: e.id }; this.#remember(j); return j;
+  }
+  /** Buck fell back on the ready-made joke for this commit. He gets one more try, not endless ones. */
+  #worthAnotherGo(job, broke) {
+    const e = this.index.find((x) => x.id === job.episodeId); if (broke || !e || e.source !== "visitor" || e.writer !== "template") return false;
+    return this.index.filter((x) => x.source === "visitor" && x.commit.repo === e.commit.repo && x.commit.sha === e.commit.sha).length < 2;
   }
   #remember(j) { this.jobs.set(j.id, j); if (this.jobs.size > 300) this.jobs.delete(this.jobs.keys().next().value); }
 
@@ -101,8 +111,9 @@ export class Studio {
   async #make(j) {
     try {
       j.state = "reading"; const a = await j.reading;
-      j.state = "writing"; const thrifty = this.meter?.spent() >= this.meter?.modelCap; // almost out of money: the facts still go out, with a ready-made joke
-      const pitch = await this.parts.writePitch(a, thrifty ? { askModel: async () => { throw new Error("saving the last cents"); } } : {});
+      j.state = "writing"; const t0 = Date.now(), thrifty = this.meter?.spent() >= this.meter?.modelCap; // almost out of money: the facts still go out, with a ready-made joke
+      const pitch = await this.parts.writePitch(a, { log: note, ...(thrifty ? { askModel: async () => { throw new Error("saving the last cents"); } } : {}) });
+      console.log(`pitch: ${pitch.writer}, ${((Date.now() - t0) / 1000).toFixed(0)} s, ${j.source}`);
       await this.parts.restWriter(); j.state = "voicing"; const id = newId(); let audio = null;
       try {
         const v = await this.parts.speak(pitch.lines, path.join(this.data, "audio", `${id}.wav`));

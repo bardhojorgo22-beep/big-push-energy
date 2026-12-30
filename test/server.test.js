@@ -12,7 +12,7 @@ async function setup({ config, limits, parts = {}, slow = 0 } = {}) {
   };
   const studio = new Studio({ data: dir, samples: path.join(dir, "none"), config, parts: {
     github, analyze: (r) => ({ commit: r.commit, facts, forModel: "x" }), listConnectors: async () => ({ github: "g", slack: "s" }), stayAwake() {},
-    writePitch: async (a) => { made++; await new Promise((r) => setTimeout(r, slow)); const p = template(a); return { ...p, lines: [{ text: p.hook, mood: "yell" }], writer: "template" }; },
+    writePitch: async (a) => { made++; await new Promise((r) => setTimeout(r, slow)); const p = template(a); return { ...p, lines: [{ text: p.hook, mood: "yell" }], writer: "model" }; },
     speak: async (l, f) => { await fs.writeFile(f, Buffer.alloc(1000)); return { lines: l.map((x) => ({ ...x, start: 0, end: 1 })), duration: 1, envelope: [0] }; },
     slack: { postToSlack: async (e, o) => { told.push([e, o]); } }, ...parts } });
   await studio.open(); const server = createApp({ studio, limits }); await new Promise((r) => server.listen(0, "127.0.0.1", r));
@@ -70,4 +70,10 @@ test("the shared count survives a restart, and the last pitch is the last", asyn
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "bpe-l-")), file = path.join(dir, "limits.json"), make = () => new Limits({ perHour: 9, perDay: 9, everyoneDay: 9, total: 3, file });
   let l = make(); assert.equal(l.take("a"), null); assert.equal(l.take("b"), null); l = make(); assert.equal(l.leftToday(), 1); assert.equal(l.take("c"), null); assert.match(l.take("d"), /one dollar/); l.refund("c"); l = make(); assert.equal(l.leftToday(), 1);
   assert.deepEqual(Object.keys(JSON.parse(await fs.readFile(file, "utf8"))), ["all", "used"], "nothing about visitors is kept"); await fs.rm(dir, { recursive: true });
+});
+
+test("the share card gets a full address, and only from a clean one", async () => {
+  for (const [tvUrl, want] of [["https://tv.example", /og:image" content="https:\/\/tv\.example\/og\.jpg"/], ['https://x"><script>', /og:image" content="\/og\.jpg"/]]) {
+    const s = await setup({ config: { watch: [], slackChannel: null, tvUrl } }); try { assert.match(await (await fetch(s.base + "/")).text(), want); } finally { await s.end(); }
+  }
 });

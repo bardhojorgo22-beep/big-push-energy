@@ -4,7 +4,7 @@ One short trial, so every step can be stopped, repeated or undone.
 
 ## Before
 - [ ] Fly.io account made with GitHub. **No card, no plan.** If Fly.io asks for one, stop.
-- [ ] `fly auth login` done on this computer.
+- [ ] `fly auth login` done on this computer. Or, from a phone: make an organization token that expires after 7 days, save it in the GitHub repo as the secret `FLY_API_TOKEN`, and run the **Deploy** workflow under Actions.
 - [ ] Connectors added in the dashboard (Sandboxes, Connectors): GitHub and Slack, both limited to the label `big-push-energy`.
 - [ ] The Slack channel's ID (channel name, About, bottom of the window). Invite the connector's app to the channel.
 

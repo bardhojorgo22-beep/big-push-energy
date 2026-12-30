@@ -73,3 +73,28 @@ test("the template never reads raw code aloud", () => {
   const p = template({ ...analyzed, facts: { ...facts, changes: ["Adds a check in run(): `float x = a / (float)b;`", "Adds function { weird }"] } });
   for (const k of ["demo", "but_wait"]) assert.doesNotMatch(p[k], /[`{}]/);
 });
+test("the Slack bot connector is found, and preferred over posting as a person", async () => {
+  const http = await import("node:http"), { listConnectors } = await import("../src/connectors.js"); let base;
+  const s = http.createServer((_, r) => { r.setHeader("content-type", "application/json"); r.end(JSON.stringify({ connections: [["slack", "u"], ["slack_bot", "b"]].map(([provider, id]) => ({ id, provider, gateway_base_url: `${base}/${provider}/${id}` })) })); });
+  await new Promise((r) => s.listen(0, "127.0.0.1", r)); base = `http://127.0.0.1:${s.address().port}`;
+  try { assert.match((await listConnectors({ gateway: base, fresh: true })).slack, /slack_bot\/b/); } finally { s.closeAllConnections(); s.close(); }
+});
+test("a fresh push opens the page; an old one leaves it to the samples", async () => {
+  const x = await studio({}); try {
+    const id = "watchedepisode1"; await fs.writeFile(path.join(x.s.data, "episodes", `${id}.json`), JSON.stringify({ id })); const e = { id, source: "watch", commit: analyzed.commit };
+    x.s.index = [{ ...e, createdAt: new Date().toISOString() }]; assert.equal((await x.s.state()).now.id, id);
+    x.s.index = [{ ...e, createdAt: new Date(Date.now() - 3600e3).toISOString() }]; const s = await x.s.state(); assert.equal(s.now, null); assert.equal(s.episodes.length, 1);
+  } finally { await x.end(); }
+});
+test("a commit that got the ready-made joke gets one more try, and a good pitch is kept", async () => {
+  const link = `https://github.com/o/r/commit/${"a".repeat(40)}`, writers = ["template", "template", "model"]; let n = 0;
+  const go = async (x) => { const r = await x.s.request(link, none), j = x.s.jobs.get(r.job); await j.done; return x.s.job(r.job).episodeId; };
+  const x = await studio({ writePitch: async (a) => ({ ...template(a), lines: [], writer: writers[n++] }) }); try {
+    const a = await go(x), b = await go(x), c = await go(x); assert.notEqual(a, b); assert.equal(b, c); assert.equal(n, 2); // two bad ones: stop trying
+  } finally { await x.end(); }
+  n = 1; const y = await studio({ writePitch: async (a) => ({ ...template(a), lines: [], writer: writers[n++] }) }); try {
+    const a = await go(y), b = await go(y); assert.notEqual(a, b); assert.equal(await go(y), b); assert.equal(n, 3);
+    y.s.index[0].writer = "template"; y.s.index.length = 1; // no turns left: the old show still plays
+    const r = await y.s.request(link, { take: () => "no turns", refund() {} }); assert.equal(y.s.job(r.job).episodeId, b);
+  } finally { await y.end(); }
+});

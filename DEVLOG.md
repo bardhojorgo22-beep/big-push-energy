@@ -141,3 +141,41 @@ aired     The Receipt Re-Raiser: "If the bank line drops, it retries up to three
 Four threads are as fast and cheaper. A bad show may take longer, up to about $0.015. Forty-five of those are $0.68, which leaves too little for installing, watching and viewers, so the limit is now 30 in total and 8 a day. The server also counts its own dollars and stops selling at $0.60, and Fly's spending limit stops everything.
 
 **Deploying.** `scripts/deploy.sh` now checks first, narrows the connectors before a Sprite exists, sets the limit before it installs, and stops at the first problem. Rehearsed against a pretend `fly` that fails on purpose: wrong organization, not signed in, a connector that ignores its lock, a refused limit, a broken download. None of this has met a real Sprite yet.
+
+### Live, 30 December, 01:38
+
+The first real push reached Slack 100 seconds after `git push`, through both connectors. But Buck read out the template: on the Sprite the model wasn't ready in time. Measured there (8 vCPUs at 2.9 GHz, 5 GB):
+
+```
+25.3 model is up
+61.1 asked, 5979 letters in, 859 out, 35.8 s
+87.8 asked, 3444 letters in, 557 out, 26.7 s
+87.8 fact check: all fine
+87.8 done, model | The Slot-Saver Sentinel | CPU seconds 348
+```
+
+The cut-off was 90 seconds, tuned on a laptop that already had the model in memory. It is 150 now. One show costs about $0.006 here, a little less than on the laptop.
+
+### 30 December, 02:45: the Sprite that kept forgetting
+
+A visitor's pitch took 173 seconds and ended in the ready-made joke. It wasn't the commit, and it wasn't the processor (six bursts of work, all the same speed, nothing stolen). While the model was answering, the Sprite read over 1 GB from disk every 5 seconds:
+
+```
+50s cpu 2 iowait 17.5 | read 1182 MB | available 0.9 GiB, cached 0.9, swap used 0.5
+model: gave up after 95.1 s (answering): The operation was aborted due to timeout
+```
+
+A Sprite has dynamic memory: it hands out what programs hold themselves. llama.cpp maps the model file, and mapped pages count as disk cache, so the Sprite took them back and the model read itself from disk again and again. A test program that simply asked for memory got it at once:
+
+```
+before:           available 0.76 GiB, unaccounted 3.76
+0.50 GiB taken:   available 3.92 GiB, unaccounted 0.09
+```
+
+So the model is now loaded, not mapped (`--load-mode dio`), and the spare caches are off:
+
+```
+model: awake after 12.9 s, read 1124 tokens at 124/s, wrote 186 at 9.2/s, 42.1 s in all
+```
+
+Shrinking the model's memory first (`--no-repack`, 4.8 to 3.1 GiB) didn't help, because it was still mapped. Also found on the way: an update never restarted the server, so the old code kept answering. `/healthz` now says which commit is running, and the deploy script checks it.
