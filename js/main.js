@@ -50,6 +50,7 @@ async function open(id, opts = {}) {
     throw e;
   }
 }
+let allReruns = false;
 let greeted = false; // he only introduces himself once
 const pick = (id) => { if (busy) return; msg.textContent = ""; open(id, { play: true }).then(() => { if (matchMedia("(max-width: 860px)").matches) scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, () => {}); };
 
@@ -71,10 +72,11 @@ function drawState() {
   $("#left").textContent = state.backup ? "This is the backup copy, so new pitches are off here. The sample channels all work." : !live.enabled ? "Live pitches are off right now. The sample channels and reruns still work." : left > 0 ? `${plural(left, "live pitch", "live pitches")} left today. The facts take seconds, Buck takes a minute or two.` : "Today's live pitches are used up. The sample channels and reruns still work.";
   $("#sell").disabled = busy || !live.enabled || left < 1;
   const list = state.episodes ?? [];
-  $("#reruns").replaceChildren(...(list.length ? list.slice(0, 12).map((e) => {
+  $("#reruns").replaceChildren(...(list.length ? list.slice(0, 12).map((e, i) => {
     const d = new Date(e.createdAt), time = Number.isNaN(+d) ? "" : d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-    return h("li", {}, h("button", { type: "button", "data-id": e.id, onclick: () => pick(e.id) }, h("small", { class: "t" }, time), h("span", {}, h("b", {}, h("bdi", {}, clean(e.product, 80))), h("small", { class: "r" }, h("bdi", {}, clean(e.commit?.repo, 80)), ": ", h("bdi", {}, clean(e.commit?.title, 110)))), h("small", { class: `v-${e.verdict}` }, { stop: "Stop", look: "Look", calm: "Calm" }[e.verdict] ?? "")));
+    return h("li", { class: i > 2 && !allReruns ? "more" : "" }, h("button", { type: "button", "data-id": e.id, onclick: () => pick(e.id) }, h("small", { class: "t" }, time), h("span", {}, h("b", {}, h("bdi", {}, clean(e.product, 80))), h("small", { class: "r" }, h("bdi", {}, clean(e.commit?.repo, 80)), ": ", h("bdi", {}, clean(e.commit?.title, 110)))), h("small", { class: `v-${e.verdict}` }, { stop: "Stop", look: "Look", calm: "Calm" }[e.verdict] ?? "")));
   }) : [h("li", {}, "No reruns yet. Paste a commit above to make the first one.")]));
+  if (list.length > 3 && !allReruns) $("#reruns").append(h("li", { class: "all" }, h("button", { type: "button", onclick: () => { allReruns = true; drawState(); $("#reruns").children[3]?.querySelector("button")?.focus({ preventScroll: true }); } }, `Show all ${Math.min(12, list.length)} reruns`)));
   mark();
   if (had && box) box.querySelector(`[data-id="${CSS.escape(had)}"]`)?.focus({ preventScroll: true });
 }

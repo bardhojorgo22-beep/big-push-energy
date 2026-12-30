@@ -32,6 +32,8 @@ export function renderFacts(root, ep, { back } = {}) {
   const rest = files.slice(8);
   const more = rest.length ? h("button", { type: "button", onclick: () => { body.append(...rest.map(row)); more.remove(); body.children[8]?.querySelector("a")?.focus(); } }, `Show ${rest.length} more files`) : null;
 
+  const gist = document.querySelector("#gist"); // on a phone the verdict has to be on the first screen, not a scroll away
+  if (gist) { gist.hidden = false; gist.className = `gist ${VERDICTS[f.verdict] ? f.verdict : "look"}`; gist.replaceChildren(icon.cloneNode(true), h("span", {}, h("strong", {}, head), h("span", {}, clean(risks[0]?.title ?? f.changes?.[0] ?? c.title, 110).replace(/`/g, ""))), h("b", { "aria-hidden": "true" }, "▾")); }
   root.replaceChildren(
     ...(back ? [h("p", { class: "note" }, "A new push just came in. ", h("button", { type: "button", onclick: back }, "Back to what you were reading"))] : []),
     h("h2", { class: "title" }, "The fine print"), h("p", { class: "sub" }, "This part is actually useful."),

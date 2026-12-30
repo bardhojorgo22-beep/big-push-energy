@@ -173,6 +173,30 @@ button { cursor: pointer; }
   .sheet { margin: 0; padding: 17px 16px 22px; }
   .guide button { grid-template-columns: 1fr auto; } .guide .t { grid-column: 1 / -1; }
 }
+/* ---------- in the hand: the first screen is the whole show ---------- */
+.gist, .guide .all { display: none; }
+@media (max-width: 860px) and (orientation: portrait) {
+  .top { padding: 7px 12px 6px; } .top h1 { font-size: 22px; } .top p { font-size: 13px; line-height: 1.25; }
+  .room { gap: 0; }
+  .tv { padding: 5px 5px 8px; border-radius: 12px 12px 0 0; box-shadow: inset 0 2px 0 #7a7688; } .tv::before, .tv::after { display: none; } .screen { border-radius: 10px; }
+  .tv > .chin { position: static; margin-top: 8px; }
+  .cc { height: 88px; padding: 4px 14px; font-size: clamp(18px, 5.3vw, 25px); line-height: 1.25; justify-content: center; text-align: center; }
+  /* the switch sits on the dark TV, where everybody taps anyway */
+  .start { position: absolute; z-index: 6; left: 0; right: 0; top: calc((100vw - 10px) * .75 * .56); width: auto; flex-direction: column; gap: 9px; padding: 0; pointer-events: none; }
+  .start button { pointer-events: auto; } #turnon { flex: none; font-size: clamp(23px, 7vw, 32px); padding: .5em .8em; animation: comeon 1.5s ease-in-out infinite; }
+  #turnon-quiet { width: auto; min-height: 44px; padding: 8px 16px; border-radius: 22px; background: rgb(10 4 24 / .82); color: #fff; font-size: 15px; }
+  @keyframes comeon { 50% { transform: scale(1.06) rotate(-1.5deg); } }
+  .gist { display: flex; align-items: center; gap: 11px; min-height: 60px; padding: 8px 13px; background: #fff; color: var(--text); text-decoration: none; border-left: 9px solid #0a6b2d; } .gist[hidden] { display: none; }
+  .gist.look { border-color: #ffcf33; } .gist.stop { border-color: #b80d07; }
+  .gist svg { width: 32px; height: 32px; flex: none; } .gist > span { flex: 1; min-width: 0; } .gist strong { display: block; font-size: 17px; line-height: 1.15; } .gist span span { display: block; font-size: 14px; line-height: 1.25; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .gist b { font-size: 20px; }
+  .remote { margin: 0; border-radius: 0; padding: 9px 9px 13px; gap: 10px; } .keys { flex-wrap: nowrap; }
+  .key { min-height: 56px; } .key.mute { order: 0; flex: 1 1 0; } .key.throw { order: 1; flex: 2.2 1 0; font-size: clamp(15px, 4.3vw, 21px); white-space: nowrap; padding-inline: 4px; } #replay { order: 2; flex: 1 1 0; } .key.ch { min-height: 58px; } .ch span { font-size: clamp(12px, 3.3vw, 14px); }
+  .own { order: 1; padding: 16px 14px 18px; } .sheet { order: 2; padding: 20px 15px 24px; scroll-margin-top: 0; } .guide { padding-top: 18px; } .status { padding-top: 14px; }
+  .own .row { gap: 8px; } .own input { min-height: 52px; min-width: 0; font-size: 16px; } #sell { min-height: 52px; } #left { font-size: 14px; }
+  .sheet a { padding: 8px 0; } .sheet .files a { padding: 11px 0; }
+  .guide .more { display: none; } .guide .all { display: block; } .guide .all button { display: block; width: 100%; min-height: 48px; text-align: center; font-weight: 700; text-decoration: underline; }
+}
+@media (max-width: 860px) and (orientation: portrait) and (max-height: 700px) { .top p { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 code.in { font: .88em ui-monospace, Consolas, monospace; background: #f1f3f6; border-radius: 3px; padding: .1em .3em; overflow-wrap: anywhere; }
