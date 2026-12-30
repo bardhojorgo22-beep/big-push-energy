@@ -73,3 +73,9 @@ test("the template never reads raw code aloud", () => {
   const p = template({ ...analyzed, facts: { ...facts, changes: ["Adds a check in run(): `float x = a / (float)b;`", "Adds function { weird }"] } });
   for (const k of ["demo", "but_wait"]) assert.doesNotMatch(p[k], /[`{}]/);
 });
+test("the Slack bot connector is found, and preferred over posting as a person", async () => {
+  const http = await import("node:http"), { listConnectors } = await import("../src/connectors.js"); let base;
+  const s = http.createServer((_, r) => { r.setHeader("content-type", "application/json"); r.end(JSON.stringify({ connections: [["slack", "u"], ["slack_bot", "b"]].map(([provider, id]) => ({ id, provider, gateway_base_url: `${base}/${provider}/${id}` })) })); });
+  await new Promise((r) => s.listen(0, "127.0.0.1", r)); base = `http://127.0.0.1:${s.address().port}`;
+  try { assert.match((await listConnectors({ gateway: base, fresh: true })).slack, /slack_bot\/b/); } finally { s.closeAllConnections(); s.close(); }
+});

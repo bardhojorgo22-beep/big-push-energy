@@ -34,7 +34,7 @@ export async function listConnectors(options = {}) {
   let list;
   try { list = await readGateway(options); } catch { return { github: undefined, slack: undefined }; }
   const find = (provider) => list.connections.filter((c) => c.provider === provider).map((c) => safeUrl(c.gateway_base_url, base(options.gateway))).find(Boolean);
-  return { github: find('github'), slack: find('slack') };
+  return { github: find('github'), slack: find('slack_bot') ?? find('slack') };
 }
 
 // Why a connector cannot be used, in one sentence for the owner's log.

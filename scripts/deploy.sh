@@ -42,7 +42,7 @@ lock() {
   WATCH=${WATCH:-} LABEL=$LABEL node -e '
     const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")), all = Array.isArray(j) ? j : j.connections ?? j.data ?? [], { WATCH, LABEL } = process.env;
     for (const c of all) {
-      const allowed_endpoints = c.provider === "github" ? [WATCH ? `/repos/${WATCH}/*` : "/none"] : c.provider === "slack" ? ["/chat.postMessage"] : null;
+      const allowed_endpoints = c.provider === "github" ? [WATCH ? `/repos/${WATCH}/*` : "/none"] : /^slack(_bot)?$/.test(c.provider) ? ["/chat.postMessage"] : null;
       if (allowed_endpoints) console.log(c.id + "\t" + JSON.stringify({ access_policy: { sprite_labels: [LABEL], allowed_endpoints } }));
     }' "$T/conns.json" > "$T/lock.tsv"
   [ -s "$T/lock.tsv" ] || { [ -z "${WATCH:-}${SLACK_CHANNEL:-}" ] || die "no GitHub or Slack connector found; add them in the Fly.io dashboard"; echo "no connectors yet"; return; }
