@@ -15,7 +15,7 @@ const BEATS = {
 };
 const BEGGING = ["Hello?", "Is this thing on?", "I can see you", "My mouth is moving", "I practised this", "Press M", "Please. Press M", "Read my lips", "I will wait"];
 const OUCH = ["OOF! That is foam. I can tell. I am a professional.", "HEY! This blazer is a rental!", "ACK! We have a store policy on spears!", "OW! Emotionally!", "HMPH! I sell those, you know."];
-const WIG = "NOT THE HAIR! That is my real hair. It was expensive.";
+const WIG = "NOT THE HAIR! It's real! Ignore the billboard!";
 const STAND = "HEY! You break it, you merge it!";
 
 const LOOP_FROM = 3; // the filler starts again after "look who just pushed"
@@ -26,6 +26,12 @@ export function factLines({ commit: c, facts: f }) {
   for (const x of f.changes.slice(0, 4)) out.push({ text: `FACT: ${clean(x, 130).replace(/`/g, "")}`, card: "Real fact" });
   if (f.risks[0]) out.push({ text: `CHECK: ${clean(f.risks[0].check, 130)}`, card: "Check this" });
   return out;
+}
+/** Which part of the head is at x, y (0,0 is the neck). Without the hair there is a billboard up there. */
+export function headPart(x, y, wigOn) {
+  if (wigOn && (x / 104) ** 2 + ((y + 164) / 74) ** 2 < 1) return "wig";
+  if ((x / 64) ** 2 + ((y + 66) / 84) ** 2 < 1) return "face";
+  return !wigOn && Math.abs(x) < 92 && y > -228 && y < -158 ? "sign" : null;
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -369,8 +375,9 @@ export class Show {
   hitTest(x, y) {
     const local = (el) => { const p = new DOMPoint(x, y).matrixTransform(this.actors.getScreenCTM()); return p.matrixTransform(el.getScreenCTM().inverse()); };
     const { head, torso } = this.buck.n, p = local(head), q = local(torso);
-    if (this.buck.wig.on && ((p.x / 104) ** 2 + ((p.y + 164) / 74) ** 2 < 1)) return { part: "wig", parent: head, x: p.x, y: p.y };
-    if ((p.x / 64) ** 2 + ((p.y + 66) / 84) ** 2 < 1) return { part: "face", parent: head, x: p.x, y: p.y };
+    const part = headPart(p.x, p.y, this.buck.wig.on);
+    if (part === "wig") { const w = local(this.buck.n.wig); return { part, parent: this.buck.n.wig, x: w.x, y: w.y }; } // the spear leaves with the hair
+    if (part) return { part, parent: head, x: p.x, y: p.y };
     if (Math.abs(q.x) < 122 && q.y > -6 && q.y < 142) return { part: "body", parent: torso, x: q.x, y: q.y };
     const g = local(this.prod);
     if (Math.abs(g.x) < 66 && g.y > -150 && g.y < 52) return { part: "product", parent: this.prod, x: g.x, y: g.y };
@@ -409,7 +416,7 @@ export class Show {
     if (part === "wig" || (part === "face" && this.hits > 1)) this.buck.wigOff(side);
     sfx("grunt");
     if (this.hits >= HITS_TO_QUIET) return this.goDown();
-    if (hadWig && !this.buck.wig.on) { sfx("ooh"); this.complain(WIG, 2100, "wow"); } else this.complain(OUCH[(this.hits - 1) % OUCH.length], 1500);
+    if (hadWig && !this.buck.wig.on) { sfx("ooh"); this.boing(this.buck.n.board); this.shot("wide"); this.complain(WIG, 2600, "wow"); } else this.complain(OUCH[(this.hits - 1) % OUCH.length], 1500);
   }
   complain(text, ms, pose = "viewer") {
     this.caption(text); this.buck.pose(pose);

@@ -199,5 +199,5 @@ code.in { font: .88em ui-monospace, Consolas, monospace; background: #f1f3f6; bo
 .slip h2 { font: 900 italic 22px/1.2 var(--print); text-transform: uppercase; } .slip p { margin-top: 4px; overflow-wrap: anywhere; }
 .slip table { width: 100%; border-collapse: collapse; margin: 12px 0; border-block: 2px dashed #14181f; } .slip th { text-align: left; font-weight: 400; padding: 3px 8px 3px 0; overflow-wrap: anywhere; } .slip td { text-align: right; vertical-align: top; padding: 3px 0; white-space: nowrap; }
 .slip .big th, .slip .total th, .slip .total td { font-weight: 700; } .slip .total { border-top: 2px dashed #14181f; font-size: 18px; } .slip .warn { color: #a30c07; font-weight: 700; } .slip .warn th { font-weight: 700; }
-.bars { display: flex; justify-content: center; gap: 2px; height: 42px; margin-top: 14px; } .bars i { background: #14181f; width: 1px; } .bars .w2 { width: 2px; } .bars .w3 { width: 3px; } .bars .w4 { width: 4px; }
+.barcode { display: flex; justify-content: center; gap: 2px; height: 42px; margin-top: 14px; } .barcode i { background: #14181f; width: 1px; } .barcode .w2 { width: 2px; } .barcode .w3 { width: 3px; } .barcode .w4 { width: 4px; }
 #receipt form { padding: 14px; }

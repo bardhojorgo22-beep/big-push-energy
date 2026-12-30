@@ -73,6 +73,7 @@ export class Spears {
   }
 
   drop(sp) { // falls off in stage space
+    if (sp.el.closest('[display="none"]')) return sp.el.remove(); // it left with the hair
     const a = sp.el.getCTM?.(), b = this.air.getCTM?.();
     const m = a && b ? b.inverse().multiply(a) : { e: 320, f: 300 };
     this.air.append(sp.el);
