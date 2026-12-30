@@ -44,6 +44,8 @@ So Slack hears about a push only after the pitch and the voice are done.
 - `GET /api/events` SSE: `episode {id}` for new watched pushes. The page closes it after 3 idle minutes so the Sprite can sleep; the server ends it after 10. `204` when the budget is gone, `503` above 100 listeners.
 - `POST /hook` doorbell, always `202` (`429` when one address calls too often).
 - `GET /healthz` -> `{ok, version?, dollars?}`
+- `GET /badge.svg` a README badge with the verdict of the newest public watched push, whichever watched repo it came from: `[![The Push Channel](https://<your sprite>/badge.svg)](https://<your sprite>)`
+  It never starts the model and skips private pushes, and it may be kept for 5 minutes. Someone looking at the README can still wake a sleeping Sprite.
 
 ## Files
 - Reading and rules: `src/github.js`, `src/connectors.js`, `src/diff.js`, `src/lang.js`, `src/kinds.js`, `src/deps.js`, `src/values.js`, `src/changes.js`, `src/risks.js`, `src/redact.js`, `src/analyze.js`

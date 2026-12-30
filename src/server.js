@@ -6,6 +6,7 @@ import { Limits, Gate } from "./limits.js";
 import { Studio } from "./studio.js";
 import { Meter } from "./meter.js";
 import { clean } from "./redact.js";
+import { badge } from "./badge.js";
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".json": "application/json", ".wav": "audio/wav", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8", ".webmanifest": "application/manifest+json" };
 const SAFE = {
@@ -69,6 +70,7 @@ export function createApp({ studio, limits = new Limits(), publicDir = path.reso
         res.on("close", () => { clearInterval(beat); clearTimeout(end); listeners.delete(res); }); return;
       }
       if (p === "/healthz") return json(res, 200, { ok: true, ...(version ? { version } : {}), ...(studio.meter ? { dollars: +studio.meter.spent().toFixed(4) } : {}) });
+      if (p === "/badge.svg") { const svg = badge(studio.index); res.writeHead(200, { ...SAFE, "content-type": TYPES[".svg"], "cache-control": "public, max-age=300", "content-length": Buffer.byteLength(svg) }); return res.end(req.method === "HEAD" ? undefined : svg); }
       const full = path.normalize(path.join(publicDir, p === "/" ? "index.html" : decodeURIComponent(p)));
       if (!full.startsWith(publicDir + path.sep) || full.includes("\0")) return json(res, 404, { error: "Nothing on this channel." });
       if (p === "/" && /^https:\/\/[\w.-]+$/.test(studio.config?.tvUrl ?? "")) { // share cards need a full address
