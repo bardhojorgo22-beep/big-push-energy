@@ -58,7 +58,7 @@ export class Studio {
     this.links = await this.parts.listConnectors().catch(() => ({})); this.linksAt = Date.now(); return this.links;
   }
 
-  async episode(id) { return (await read(path.join(this.data, "episodes", `${id}.json`))) ?? (await read(path.join(this.samplesDir, `${id}.json`))) ?? null; }
+  async episode(id) { if (id === "index") return null; return (await read(path.join(this.data, "episodes", `${id}.json`))) ?? (await read(path.join(this.samplesDir, `${id}.json`))) ?? null; }
   async audioFile(id) { const a = path.join(this.data, "audio", `${id}.wav`); return (await fs.stat(a).catch(() => null)) ? a : path.join(this.samplesDir, `${id}.wav`); }
 
   job(id) {
@@ -89,7 +89,7 @@ export class Studio {
     const e = this.index.find((x) => x.id === job.episodeId); if (broke || !e || e.source !== "visitor" || e.writer !== "template") return false;
     return this.index.filter((x) => x.source === "visitor" && x.commit.repo === e.commit.repo && x.commit.sha === e.commit.sha).length < 2;
   }
-  #remember(j) { this.jobs.set(j.id, j); if (this.jobs.size > 300) this.jobs.delete(this.jobs.keys().next().value); }
+  #remember(j) { this.jobs.set(j.id, j); if (this.jobs.size > 300) this.jobs.delete([...this.jobs.values()].find((x) => x !== j && (x.state === "done" || x.state === "failed"))?.id); } // never one that somebody is still waiting for
 
   #queue(j) {
     j.id = newId(); j.state = "queued"; j.done = new Promise((r) => { j.finish = r; }); this.#remember(j); this.waiting.push(j);
@@ -152,6 +152,8 @@ export class Studio {
     const before = this.seen[key];
     if (before === newest.sha) return;
     if (before) {
+      // Forgetting to mark a private repo must not put it on the page: strangers see what GitHub shows strangers.
+      if (!w.private && !(await this.parts.github.isPublic(w.repo))) w.private = true;
       const j = this.#queue({ key: `${w.repo}@${newest.sha}`.toLowerCase(), source: "watch", private: !!w.private, fetch: () => this.parts.github.readPush({ repo: w.repo, before, after: newest.sha, branch: w.branch }, { allow: this.config.watch.map((x) => x.repo) }) });
       await j.done; if (j.state !== "done" && !j.nothingNew) throw Object.assign(new Error(j.error), { wasRead: !!j.preview }); // stays unseen, so the next look tries again
       if (!j.nothingNew) await this.#tell(j.episode);

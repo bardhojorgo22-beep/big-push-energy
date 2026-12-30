@@ -32,6 +32,11 @@ const NAMED = /((?:^|[\s"'`{,;(.$_-])[\w.-]{0,40}(?:passw(?:or)?d|passphrase|sec
 // The same without quotes, as in YAML and .env files.
 const NAMED_BARE = /((?:passw(?:or)?d|passphrase|secret|api[_-]?key|access[_-]?key|private[_-]?key|token|credentials?)[\w-]{0,24}\s{0,3}[:=]\s{0,3})([^\s"'`$<>(){}[\],;]{8,400})(?=\s|$)/gi;
 
+// Tokens in quotes, the fallback in get("DB_PASSWORD", "..."), and login headers. Only hidden, not reported: some are harmless.
+const QUOTED = /((?:passw(?:or)?d|passphrase|secret|api[_-]?key|access[_-]?key|private[_-]?key|token|credentials?)[\w-]{0,24}["'`]?\s{0,4}(?::=|=>|[:=,])\s{0,4})(["'`])([^"'`\s]{12,400})\2/gi;
+const HEADER = /\b((?:Bearer|Basic)\s{1,4})([A-Za-z0-9._~+/=-]{12,2000})/gi;
+const mixed = (v) => /\d/.test(v) && /[A-Za-z]/.test(v);
+
 const PLACEHOLDER = /example|sample|dummy|fake|placeholder|change.?me|your[_-]?|xxxx|\*\*\*|\.\.\.|<[^>]*>|\$\{|\{\{|\$\(|#\{|redacted|todo|insert|1234567|abcdef|test|foobar|deadbeef|hidden|process\.env|localhost/i;
 export function looksFake(s) {
   if (PLACEHOLDER.test(s)) return true;
@@ -87,6 +92,8 @@ export function redact(input) {
   }
   s = s.replace(URL_PASSWORD, (_, scheme, user, _p, host) => `${scheme}${user}:[hidden]@${host}`);
   s = s.replace(NAMED, (all, key, q, v) => (/^(process\.|\$\{|\{\{|https?:)/.test(v) || /^[a-z]+([-_. ][a-z]+)*$/.test(v) && !/passw/i.test(key) ? all : `${key}${q}[hidden]${q}`));
+  s = s.replace(QUOTED, (all, key, q, v) => (mixed(v) && !/^(process\.|\$\{|\{\{|https?:)/.test(v) ? `${key}${q}[hidden]${q}` : all));
+  s = s.replace(HEADER, (all, key, v) => (mixed(v) ? `${key}[hidden]` : all));
   s = s.replace(NAMED_BARE, (all, key, v) => (/\d/.test(v) && /[A-Za-z]/.test(v) && !/^(?:process|os|env|config|self|this)\b/.test(v) ? `${key}[hidden]` : all));
   // The body of a key file: long base64 with no spaces. Git hashes are plain hex and stay readable.
   s = s.replace(/[A-Za-z0-9+/]{48,}={0,2}/g, (v) => (/^[0-9a-f]+$/.test(v) || !/\d/.test(v) ? v : `${v.slice(0, 3)}…[hidden]`));
@@ -96,8 +103,8 @@ export function redact(input) {
 const INVISIBLE = /[\u0000-\u0008\u000b-\u001f\u007f\u00ad\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g;
 // Makes untrusted text safe to show on one line: secrets hidden, control and invisible characters spelled out or dropped.
 export function clean(input, max = 160, showInvisible = false) {
-  let s = redact(String(input ?? '').slice(0, 8000));
-  s = s.replace(INVISIBLE, (c) => (showInvisible ? `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}` : c < ' ' ? ' ' : ''));
+  // invisible characters go first: one in the middle of a secret would hide it from redact() and then vanish
+  let s = redact(String(input ?? '').slice(0, 8000).replace(INVISIBLE, (c) => (showInvisible ? `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}` : c < ' ' ? ' ' : '')));
   s = s.replace(/\s+/g, ' ').trim();
   if (s.length <= max) return s;
   return `${[...s.slice(0, max)].slice(0, -1).join('').replace(/[\ud800-\udbff]$/, '')}…`;

@@ -8,7 +8,7 @@ async function setup({ config, limits, parts = {}, slow = 0 } = {}) {
   const github = {
     parseCommitUrl(u) { const m = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/commit\/([0-9a-f]{7,40})$/.exec(u); if (!m) throw Object.assign(new Error("Paste a link to a public GitHub commit."), { friendly: true }); return { owner: m[1], repo: m[2], sha: m[3] }; },
     readPublicCommit: async (u) => { if (u.includes("/gone/")) throw Object.assign(new Error("GitHub doesn't know that commit."), { friendly: true }); return { commit: commit(u.split("/").pop(), u.split("/").slice(3, 5).join("/")) }; },
-    latestCommits: async () => [{ sha: head }], readPush: async ({ repo, after }) => ({ commit: commit(after, repo) }),
+    isPublic: async (repo) => repo !== "o/secret", latestCommits: async () => [{ sha: head }], readPush: async ({ repo, after }) => ({ commit: commit(after, repo) }),
   };
   const studio = new Studio({ data: dir, samples: path.join(dir, "none"), config, parts: {
     github, analyze: (r) => ({ commit: r.commit, facts, forModel: "x" }), listConnectors: async () => ({ github: "g", slack: "s" }), stayAwake() {},

@@ -262,21 +262,22 @@ const lasts = (l) => { const m = /\b(?:expires_?in|max_?age|setExpirationTime)\b
 function limitsLoosened(file, add, files) {
   if (file.status === 'removed') return;
   const added = files.flatMap((f) => f.hunks.flatMap((h) => h.lines.filter((l) => l.t === '+').map((l) => l.bare.toLowerCase()))).join('\n');
-  for (const h of file.hunks) h.lines.forEach((l, i) => {
+  for (const h of file.hunks) { let b = 0, j = 0, came = [], symbol = false, timed = [], olds = 0, login = null; h.lines.forEach((l, i) => {
     if (l.t !== '-') return;
+    if (i >= j) { // a new block of removed lines b..j: looked at once, not again for each of its lines
+      b = j = i; while (j < h.lines.length && h.lines[j].t === '-') j++;
+      came = []; for (let k = j; k < h.lines.length && h.lines[k].t === '+'; k++) came.push(h.lines[k]);
+      symbol = h.lines.slice(b, j).some((x) => symbolOf(x.code, file.lang)); timed = came.map((c) => ({ c, v: lasts(c) })).filter((x) => x.v); olds = 0;
+    }
     const m = LIMITER.exec(l.bare), rack = file.lang === 'ruby' && /^\s*throttle\s*\(?\s*["']/.test(l.code), name = rack ? 'throttle' : m?.[2], was = lasts(l);
-    if (!name && !was) return; // the walk below, done for every line of a big deletion, would eat the whole time budget
-    let j = i; while (j < h.lines.length && h.lines[j].t === '-') j++;
-    let b = i; while (b > 0 && h.lines[b - 1].t === '-') b--;
-    const came = []; for (let k = j; k < h.lines.length && h.lines[k].t === '+'; k++) came.push(h.lines[k]);
     // A route or function that goes away takes its limit with it.
-    const gone = !rack && ((m?.[1] && !/^(use|all)$/i.test(m[1]) && !came.some((c) => routeOf(c.code, file.lang))) || h.lines.slice(b, j).some((x) => symbolOf(x.code, file.lang)));
+    const gone = !rack && ((m?.[1] && !/^(use|all)$/i.test(m[1]) && !came.some((c) => routeOf(c.code, file.lang))) || symbol);
     if (name && !gone && !added.includes(name.toLowerCase())) add({ id: 'limit-removed', level: 'medium', items: [show(name, 40)], title: (n) => `Takes off the rate limit ${list(n)}`, why: 'One visitor or bot can now send as many requests as they like, for example to guess passwords.', check: 'Confirm another limit covers this.', file, line: came[0]?.n ?? h.lines[j]?.n ?? l.o, raw: l.text });
+    if (!was) return;
     // Several lifetimes in one block: compare with the line that says the same thing, else with the one in the same place.
-    const timed = was ? came.map((c) => ({ c, v: lasts(c) })).filter((x) => x.v) : [], rest = (x) => squash(x.code).replace(/["']\d+\w*["']/, '');
-    const twin = timed[was ? h.lines.slice(b, i).filter(lasts).length : 0], own = (x) => rest(x.c) === rest(l), now = twin && own(twin) ? twin : timed.find(own) ?? twin;
-    if (now && now.v.secs > was.secs && /token|jwt|session|cookie|auth|login|sign/i.test(`${file.path} ${h.lines.map((x) => x.code).join(' ')}`)) add({ id: 'login-longer', level: 'medium', items: [`${was.say} to ${now.v.say}`], title: (n) => `Logins or tokens now last longer: ${list(n)}`, why: 'A stolen or forgotten login stays useful for longer.', check: 'Confirm the new value fits your security rules.', file, line: now.c.n, raw: now.c.text });
-  });
+    const rest = (x) => squash(x.code).replace(/["']\d+\w*["']/, ''), self = rest(l), own = (x) => rest(x.c) === self, twin = timed[olds++], now = twin && own(twin) ? twin : timed.slice(0, 40).find(own) ?? twin;
+    if (now && now.v.secs > was.secs && (login ??= /token|jwt|session|cookie|auth|login|sign/i.test(`${file.path} ${h.lines.map((x) => x.code).join(' ')}`))) add({ id: 'login-longer', level: 'medium', items: [`${was.say} to ${now.v.say}`], title: (n) => `Logins or tokens now last longer: ${list(n)}`, why: 'A stolen or forgotten login stays useful for longer.', check: 'Confirm the new value fits your security rules.', file, line: now.c.n, raw: now.c.text });
+  }); }
 }
 
 function authRemoved(file, add, files) {

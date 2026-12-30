@@ -1,8 +1,19 @@
 // Keeps the public demo from being emptied by one person, or by everyone.
 import { createHash, randomBytes } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 
 const HOUR = 3600e3, DAY = 24 * HOUR;
+
+/** Replaces a file in one go: a crash halfway through must not leave a cut-off file, because that would start the count at zero. */
+export function replaceFile(file, text) { writeFileSync(`${file}.tmp`, text); renameSync(`${file}.tmp`, file); }
+
+/** One home gets a whole IPv6 network (its first four groups), so that is one visitor. */
+function network(ip) {
+  if (!ip.includes(":") || ip.includes(".")) return ip;
+  const [a, b] = ip.toLowerCase().split("%")[0].split("::"), left = a ? a.split(":") : [], right = b ? b.split(":") : [];
+  const all = b === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return all.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, "")).join(":");
+}
 
 export class Limits {
   /** file: keeps the shared count across restarts (times only, nothing about visitors). total: how many live pitches there will ever be. */
@@ -17,8 +28,8 @@ export class Limits {
     this.all = this.all.filter((t) => t > old);
     for (const [k, v] of this.visits) { const n = v.filter((t) => t > old); n.length ? this.visits.set(k, n) : this.visits.delete(k); }
   }
-  #save() { if (this.file) try { writeFileSync(this.file, JSON.stringify({ all: this.all, used: this.used })); } catch (e) { console.error("limits:", e.message); } }
-  key(ip) { return createHash("sha256").update(this.salt).update(String(ip)).digest("base64url").slice(0, 16); }
+  #save() { if (this.file) try { replaceFile(this.file, JSON.stringify({ all: this.all, used: this.used })); } catch (e) { console.error("limits:", e.message); } }
+  key(ip) { return createHash("sha256").update(this.salt).update(network(String(ip))).digest("base64url").slice(0, 16); }
   leftToday() { this.#clean(); return Math.max(0, Math.min(this.everyoneDay - this.all.length, this.total - this.used)); }
   /** null when allowed (and counted), otherwise a sentence for the visitor */
   take(ip) {
