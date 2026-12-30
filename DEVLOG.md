@@ -298,3 +298,18 @@ pitch: template, 47 s, watch
 ```
 
 His first try failed our checks, and a second one was only allowed to start within 45 seconds. The first takes 45 to 47 on a Sprite, so luck decided. It is 75 now. The hard stop at 150 seconds and the spending cap have not moved.
+
+### 30 December, 14:30: "not good enough", twice
+
+Bending a calm voice has a limit, so we looked for one that can act. Chatterbox (MIT) has a dial for emotion and runs on the processor. Joani listened to four auditions and picked number 4, a deep voice pushed into shouting, with two notes that changed more than the model did:
+
+- Buck said "I'm ALREADY yelling" in a voice that wasn't. The line is gone. He now says "And have I got a PUSH for YOU!"
+- "Don't make him obnoxious, just tacky." Nearly every line was marked as a yell. Now there is one real shout per show, at "But wait!".
+
+It is slow. Four lines took 103 seconds, of which 12 for the words and the rest for the sound. Rendering all lines in one go brought that to 73. Still too slow and too expensive on a Sprite, so only the ready-made shows use it. Live shows keep Pocket TTS, now with the same deep voice.
+
+This model sometimes mumbles, so each line gets two or three takes and a speech recogniser picks the clearest. It earned its place on the first line of the filler, written in capitals:
+
+```
+heard 0.80 yell: Roo! Just! Pushed!
+```

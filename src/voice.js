@@ -3,9 +3,10 @@
 import fs from "node:fs/promises"; import { existsSync } from "node:fs"; import { spawn } from "node:child_process"; import { fileURLToPath } from "node:url";
 
 export const RATE = 24000;
-const VOICE = process.env.BPE_VOICE || "stuart_bell", UNDERSTUDY = "am_fenrir";
+const VOICE = process.env.BPE_VOICE || "javert", UNDERSTUDY = "am_fenrir";
 const here = (p) => fileURLToPath(new URL(p, import.meta.url)), PYTHON = process.env.BPE_PYTHON || here("../models/voice/bin/python");
 // How loud each mood ends up. The acting itself (melody, tempo, stressed words) happens in say.py.
+const DRAMA = process.env.BPE_SAY; // scripts/drama.py, only for the ready-made shows
 const NATURAL = {
   yell: { drive: 3.1, gain: 1, room: 0.05, gap: 0.09 },
   normal: { drive: 2.5, gain: 0.82, room: 0.03, gap: 0.12 },
@@ -60,8 +61,8 @@ export async function loadVoice() {
 /** One program run per show: every line in, every recording out. */
 function sayAll(lines, timeoutMs = 170_000) {
   return new Promise((yes, no) => {
-    const p = spawn(PYTHON, ["-I", here("./say.py")], { env: { PATH: process.env.PATH, HOME: process.env.HOME, HF_HOME: here("../models/hf"), HF_HUB_OFFLINE: "1", VOICE_THREADS: process.env.VOICE_THREADS ?? "4" }, timeout: timeoutMs, killSignal: "SIGKILL" }), out = []; let err = "";
-    p.stdout.on("data", (d) => out.push(d)); p.stderr.on("data", (d) => (err = (err + d).slice(-400))); p.on("error", no); p.stdin.on("error", () => {});
+    const p = spawn(PYTHON, [...(DRAMA ? [] : ["-I"]), DRAMA || here("./say.py")], { env: { ...(DRAMA ? process.env : {}), PATH: process.env.PATH, HOME: process.env.HOME, HF_HOME: here("../models/hf"), HF_HUB_OFFLINE: "1", VOICE_THREADS: process.env.VOICE_THREADS ?? "4" }, timeout: DRAMA ? 3_000_000 : timeoutMs, killSignal: "SIGKILL" }), out = []; let err = "";
+    p.stdout.on("data", (d) => out.push(d)); p.stderr.on("data", (d) => { err = (err + d).slice(-400); if (DRAMA) process.stderr.write(d); }); p.on("error", no); p.stdin.on("error", () => {});
     p.on("close", (code) => {
       const b = Buffer.concat(out), clips = [];
       for (let i = 0; i + 4 <= b.length; ) { const n = b.readUInt32LE(i) * 4; if (i + 4 + n > b.length) break; clips.push(new Float32Array(new Uint8Array(b.subarray(i + 4, i + 4 + n)).buffer)); i += 4 + n; }
@@ -77,7 +78,7 @@ async function record(lines) {
   if (existsSync(PYTHON)) try {
     const raw = await sayAll(lines.map((l) => ({ text: l.say ?? spoken(l.text, true), mood: l.mood })));
     return raw.map((x, i) => { const m = NATURAL[lines[i].mood] ?? NATURAL.normal; return { clip: stage(trim(x), m), gap: m.gap }; });
-  } catch (e) { console.error("natural voice:", e.message); }
+  } catch (e) { if (DRAMA) throw e; console.error("natural voice:", e.message); }
   const tts = await loadVoice(), out = [];
   for (const l of lines) { const m = MOODS[l.mood] ?? MOODS.normal, raw = await tts.generate(words(l), { voice: UNDERSTUDY, speed: m.speed }); out.push({ clip: studio(resample(trim(raw.audio), m.pitch), m), gap: m.gap }); }
   return out;

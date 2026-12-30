@@ -14,10 +14,11 @@ RATE = 24000
 # slow: how long a stressed word is held. speed: tempo of the rest. edge: dB of shouting bite.
 FEEL = {
     "yo": dict(melody=1.5, up=3, climb=0, punch=3, slow=2.0, speed=.8, edge=6),
-    "yell": dict(melody=1.45, up=2.5, climb=1.2, punch=3.5, slow=1.3, speed=1.16, edge=6),
-    "normal": dict(melody=1.4, up=.5, climb=.4, punch=2.5, slow=1.2, speed=1.14, edge=2.5),
+    "shout": dict(melody=1.45, up=6, climb=1.2, punch=3.5, slow=1.3, speed=1.25, edge=6),
+    "yell": dict(melody=1.4, up=3.5, climb=.6, punch=3, slow=1.25, speed=1.3, edge=4),
+    "normal": dict(melody=1.35, up=2.5, climb=.2, punch=2, slow=1.2, speed=1.28, edge=2),
     "whisper": dict(melody=1.2, up=-1.5, climb=0, punch=1, slow=1.15, speed=1, edge=0),
-    "legal": dict(melody=.8, up=1, climb=0, punch=0, slow=1, speed=1.6, edge=1),
+    "legal": dict(melody=.9, up=.5, climb=0, punch=0, slow=1, speed=1.55, edge=1),
 }
 BIG = re.compile(r"\b[A-Z][A-Z'-]{2,}\b")
 
@@ -102,12 +103,14 @@ def main():
     torch.set_num_threads(int(os.environ.get("VOICE_THREADS", "4")))
     model = TTSModel.load_model(temp=order.get("temp", .5)); voice = model.get_state_for_audio_prompt(order["voice"])
     for i, line in enumerate(order["lines"]):
-        line.setdefault("mood", "normal"); feel, parts = FEEL.get(line["mood"], FEEL["normal"]), []
+        line.setdefault("mood", "normal")
+        if line["mood"] == "yell" and re.match("but wait", line["text"], re.I): line["mood"] = "shout"  # one real shout per show: tacky, not obnoxious
+        feel, parts = FEEL.get(line["mood"], FEEL["normal"]), []
         for k, p in enumerate(phrases(line["text"])):
             x = trim(take(model, voice, calm(p), 7 + 31 * i + 7 * k, line["mood"] == "legal"))
             x = edge(act(x, p, feel, min(3, k) * feel["climb"]), feel["edge"])
             if line["mood"] == "whisper": x = breathy(x)
-            parts += [x / (np.sqrt((x ** 2).mean()) + 1e-6) * .12, np.zeros(int(RATE * (.03 if line["mood"] in ("yell", "legal") else .1)))]
+            parts += [x / (np.sqrt((x ** 2).mean()) + 1e-6) * .12, np.zeros(int(RATE * (.03 if line["mood"] in ("yell", "shout", "legal") else .1)))]
         x = np.concatenate(parts[:-1]).astype("<f4"); pipe.write(struct.pack("<I", len(x))); pipe.write(x.tobytes()); pipe.flush()
 
 
