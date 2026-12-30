@@ -13,17 +13,23 @@ const MOODS = {
   legal: { speed: 1.62, pitch: 1.05, drive: 1.6, gain: 0.62, room: 0, gap: 0.15 },
 };
 
+const MONTHS = "January February March April May June July August September October November December".split(" ");
+
 /** How a line is said aloud: code names become words, symbols go away. The caption keeps the original. */
 export function spoken(text) {
   return text
     .replace(/https?:\/\/\S+/g, "the link")
+    // left alone, a date is read as a range ("20 26 to 12 to 30") and C# as C
+    .replace(/\b((?:19|20)\d\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?![\w-])/g, (_, y, m, d) => `${MONTHS[m - 1]} ${+d}, ${y}`)
+    .replace(/\b([CF])#(?!\w)/g, "$1 sharp")
     .replace(/\bsrc\b/g, "source").replace(/\bauth\b/gi, "awth").replace(/\b(\w)-(?=\w-|\w\b)/g, "$1 ")
     .replace(/[`*_~#<>{}[\]|\\^]+/g, " ")
     .replace(/\(\)/g, "")
     .replace(/--?([a-z])/gi, " $1")
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .replace(/\.(js|ts|py|rb|go|rs|java|sql|yml|yaml|json|md|c|h)\b/gi, (_, e) => " dot " + e.toUpperCase().split("").join(" "))
-    .replace(/(\d)\.(\d)/g, "$1 point $2")
+    // the voice knows dollars and cents by itself, but only while the price is whole
+    .replace(/\$[\d,]+\.\d\d?\b(?!\.\d)|(\d)\.(\d)/g, (all, a, b) => (a ? `${a} point ${b}` : all))
     .replace(/(\w)\/(\w)/g, "$1 $2")
     // the voice spells out words in capitals: only real abbreviations may stay
     .replace(/\b[A-Z]{4,}\b/g, (w) => (/^(HTTP|HTML|JSON|YAML|HTTPS|CORS)$/.test(w) ? w : w.toLowerCase()))
