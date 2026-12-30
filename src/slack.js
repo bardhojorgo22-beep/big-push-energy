@@ -24,8 +24,10 @@ const cap = (s, n) => (s.length <= n ? s : `${s.slice(0, n - 1).replace(/&[a-z]{
 
 export function slackMessage(episode, { tvUrl = null } = {}) {
   const { commit = {}, facts = {}, pitch } = episode;
-  const [dot, words] = VERDICT[facts.verdict] || VERDICT.calm;
   const risks = facts.risks || [];
+  const [dot, verdict] = VERDICT[facts.verdict] || VERDICT.calm;
+  // Low risks keep the green dot, but "nothing found" above a list of findings would be wrong.
+  const words = risks.length && dot === VERDICT.calm[0] ? `Looks calm, ${risks.length} small ${risks.length === 1 ? 'note' : 'notes'}` : verdict;
   const changes = facts.changes || [];
   const commitUrl = safeRepo(commit.repo) && /^[0-9a-f]{7,40}$/i.test(commit.sha || '') ? (/^https:\/\/github\.com\//.test(commit.url || '') ? commit.url : `https://github.com/${commit.repo}/commit/${commit.sha}`) : null;
   const short = commit.shortSha || (commit.sha || '').slice(0, 7);
@@ -40,9 +42,11 @@ export function slackMessage(episode, { tvUrl = null } = {}) {
   ];
   if (changes.length) blocks.push({ type: 'section', text: { type: 'mrkdwn', verbatim: true, text: cap(`*What changed*\n${changes.slice(0, 5).map((c) => `• ${sentence(c)}`).join('\n')}`, 2900) } });
   if (risks.length) {
-    const shown = risks.slice(0, 4);
-    const text = shown.map((r) => `${MARK[r.level] || MARK.low} *${plain(r.title, 200)}*\n${[where(r), `${plain(r.why, 200)} ${plain(r.check, 200)}`].filter(Boolean).join('\n')}`).join('\n\n');
-    blocks.push({ type: 'section', text: { type: 'mrkdwn', verbatim: true, text: cap(`*Check before you relax*\n${text}${risks.length > shown.length ? `\n\nand ${risks.length - shown.length} more` : ''}`, 2900) } });
+    const rows = risks.slice(0, 4).map((r) => `${MARK[r.level] || MARK.low} *${plain(r.title, 200)}*\n${[where(r), `${plain(r.why, 200)} ${plain(r.check, 200)}`].filter(Boolean).join('\n')}`);
+    // Leave whole risks out rather than cut one in half, so "and N more" always survives.
+    while (rows.length > 1 && rows.join('\n\n').length > 2800) rows.pop();
+    const more = risks.length - rows.length;
+    blocks.push({ type: 'section', text: { type: 'mrkdwn', verbatim: true, text: `*Check before you relax*\n${cap(rows.join('\n\n'), 2800)}${more ? `\n\nand ${more} more` : ''}` } });
   }
   const joke = pitch?.tagline || pitch?.lines?.find((l) => l.mood !== 'legal')?.text;
   if (joke) blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', verbatim: true, text: cap(`:tv: ${plain(joke, 160)}`, 600) }] });
@@ -50,8 +54,8 @@ export function slackMessage(episode, { tvUrl = null } = {}) {
   if (http(tvUrl)) buttons.push({ type: 'button', text: { type: 'plain_text', text: 'Watch the pitch' }, url: String(tvUrl).slice(0, 3000), action_id: 'watch_pitch' });
   if (commitUrl) buttons.push({ type: 'button', text: { type: 'plain_text', text: commit.count > 1 ? 'See the changes' : 'See the commit' }, url: commitUrl, action_id: 'see_commit' });
   if (buttons.length) blocks.push({ type: 'actions', elements: buttons });
-  // Shown in notifications and to screen readers
-  const text = cap(`${words}: ${plain(commit.title, 150)} (${plain(commit.repo, 100)})${risks[0] ? `. ${plain(risks[0].title, 160)}` : ''}`, 500);
+  // Shown in notifications and to screen readers. A locked phone shows about 100 characters, so the risk goes before the title.
+  const text = cap(risks[0] ? `${words}: ${plain(risks[0].title, 160)}${risks.length > 1 ? `, and ${risks.length - 1} more` : ''}. ${plain(commit.repo, 100)}: ${plain(commit.title, 150)}` : `${words}: ${plain(commit.title, 150)} (${plain(commit.repo, 100)})`, 500);
   return { text, blocks, unfurl_links: false, unfurl_media: false };
 }
 
