@@ -6,10 +6,10 @@ on:
       step:
         description: What to do
         type: choice
-        options: [check, up, update, test, usage, limit, "off", "on"]
+        options: [check, up, update, test, usage, limit, why, "off", "on"]
         default: check
       amount:
-        description: Only for "limit", like 0.60
+        description: For "limit" like 0.60, for "why" the link of a public commit
         default: ""
 permissions:
   contents: read
