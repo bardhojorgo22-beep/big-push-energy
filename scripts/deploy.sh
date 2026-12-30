@@ -104,7 +104,7 @@ case $DO in
   check) check ;;
   up)
     check; lock; create; push
-    say "Installing the models, about 3 GB"; on --timeout 30m -- bash "$APP/scripts/setup.sh" || die "the installation stopped halfway; it continues where it was"
+    say "Installing the models, about 3.5 GB"; on --timeout 30m -- bash "$APP/scripts/setup.sh" || die "the installation stopped halfway; it continues where it was"
     sp checkpoint create -o "$ORG" -s "$S" --comment "models installed" || echo "note: no checkpoint"
     serve; smoke
     # In case GitHub's doorbell gets lost: look once every morning.

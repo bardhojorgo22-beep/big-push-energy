@@ -1,9 +1,18 @@
 // Turns a pitch into one audio file with a timing for every line and a loudness curve for the mouth.
-// Kokoro-82M (Apache-2.0) runs on this machine's processor: no key, no account, nothing leaves the Sprite.
-import fs from "node:fs/promises";
+// Pocket TTS runs on this machine's processor, with Kokoro as the understudy: no key, no account, nothing leaves the Sprite.
+import fs from "node:fs/promises"; import { existsSync } from "node:fs"; import { spawn } from "node:child_process"; import { fileURLToPath } from "node:url";
 
 export const RATE = 24000;
-const VOICE = process.env.BPE_VOICE || "am_fenrir";
+const VOICE = process.env.BPE_VOICE || "bill_boerst", UNDERSTUDY = "am_fenrir";
+const here = (p) => fileURLToPath(new URL(p, import.meta.url)), PYTHON = process.env.BPE_PYTHON || here("../models/voice/bin/python");
+// The natural voice needs little: slightly faster at the same pitch, a touch of studio.
+const NATURAL = {
+  yell: { speed: 1.08, drive: 1.5, gain: 1, room: 0.06, gap: 0.14 },
+  normal: { speed: 1.08, drive: 1.2, gain: 0.9, room: 0.03, gap: 0.14 },
+  whisper: { speed: 1, drive: 0.9, gain: 0.66, room: 0, gap: 0.2 },
+  yo: { speed: 0.55, drive: 1.7, gain: 1, room: 0.12, gap: 0.05 },
+  legal: { speed: 1.4, drive: 1.1, gain: 0.7, room: 0, gap: 0.15 },
+};
 // speed is given to the voice model; pitch > 1 raises the voice afterwards (which also speeds it up)
 const MOODS = {
   yell: { speed: 1.24, pitch: 1.07, drive: 3.2, gain: 1, room: 0.16, gap: 0.16 },
@@ -46,6 +55,31 @@ export async function loadVoice() {
   try { return await engine; } catch (e) { engine = undefined; throw e; }
 }
 
+/** One program run per show: every line in, every recording out. */
+function sayAll(lines, timeoutMs = 90_000) {
+  return new Promise((yes, no) => {
+    const p = spawn(PYTHON, ["-I", here("./say.py")], { env: { PATH: process.env.PATH, HOME: process.env.HOME, HF_HUB_OFFLINE: "1", VOICE_THREADS: process.env.VOICE_THREADS ?? "4" }, timeout: timeoutMs, killSignal: "SIGKILL" }), out = []; let err = "";
+    p.stdout.on("data", (d) => out.push(d)); p.stderr.on("data", (d) => (err = (err + d).slice(-400))); p.on("error", no); p.stdin.on("error", () => {});
+    p.on("close", (code) => {
+      const b = Buffer.concat(out), clips = [];
+      for (let i = 0; i + 4 <= b.length; ) { const n = b.readUInt32LE(i) * 4; if (i + 4 + n > b.length) break; clips.push(new Float32Array(new Uint8Array(b.subarray(i + 4, i + 4 + n)).buffer)); i += 4 + n; }
+      code === 0 && clips.length === lines.length && clips.every((c) => c.length > 2000) ? yes(clips) : no(new Error(`the voice stopped (${code}): ${err.trim().split("\n").at(-1)}`));
+    });
+    p.stdin.end(JSON.stringify({ voice: VOICE, lines }));
+  });
+}
+const words = (l) => l.say ?? spoken(l.text);
+/** The recordings for a show, in the natural voice if it is installed and works, otherwise in the understudy's. */
+async function record(lines) {
+  if (existsSync(PYTHON)) try {
+    const raw = await sayAll(lines.map((l) => ({ text: words(l), speed: (NATURAL[l.mood] ?? NATURAL.normal).speed })));
+    return raw.map((x, i) => { const m = NATURAL[lines[i].mood] ?? NATURAL.normal; return { clip: studio(trim(x), m, 2), gap: m.gap }; });
+  } catch (e) { console.error("natural voice:", e.message); }
+  const tts = await loadVoice(), out = [];
+  for (const l of lines) { const m = MOODS[l.mood] ?? MOODS.normal, raw = await tts.generate(words(l), { voice: UNDERSTUDY, speed: m.speed }); out.push({ clip: studio(resample(trim(raw.audio), m.pitch), m), gap: m.gap }); }
+  return out;
+}
+
 function trim(x) {
   const lim = 0.012; let a = 0, b = x.length - 1;
   while (a < b && Math.abs(x[a]) < lim) a++;
@@ -73,9 +107,9 @@ function biquad(x, type, freq, q, db = 0) { // RBJ cookbook filters
 }
 
 /** The late-night TV sound: less boom, more bite, squashed flat, a cheap studio's echo. */
-function studio(x, m) {
-  let y = biquad(x, "high", 130, 0.7);
-  y = biquad(y, "peak", 2800, 0.9, 5);
+function studio(x, m, bite = 5) {
+  let y = biquad(x, "high", bite < 5 ? 80 : 130, 0.7);
+  y = biquad(y, "peak", 2800, 0.9, bite);
   let env = 0;
   for (let i = 0; i < y.length; i++) {
     const a = Math.abs(y[i]); env += (a - env) * (a > env ? 0.02 : 0.0006);
@@ -97,15 +131,13 @@ export function wav(samples) {
 
 /** lines: [{text, mood}] -> the same lines with start/end, plus the audio file and mouth curve */
 export async function speak(lines, file) {
-  const tts = await loadVoice(), parts = []; let at = 0.15 * RATE | 0; const timed = [];
+  const takes = await record(lines.filter((l) => !l.hold)), parts = []; let at = 0.15 * RATE | 0; const timed = [];
   for (const line of lines) {
     if (line.hold) { timed.push({ ...line, start: +(at / RATE).toFixed(2), end: +(at / RATE + line.hold).toFixed(2) }); at += line.hold * RATE | 0; continue; }
-    const m = MOODS[line.mood] ?? MOODS.normal;
-    const raw = await tts.generate(line.say ?? spoken(line.text), { voice: VOICE, speed: m.speed });
-    const clip = studio(resample(trim(raw.audio), m.pitch), m);
+    const { clip, gap } = takes.shift();
     parts.push([at, clip]);
     timed.push({ ...line, start: +(at / RATE).toFixed(2), end: +((at + clip.length) / RATE).toFixed(2) });
-    at += clip.length + (m.gap * RATE | 0);
+    at += clip.length + (gap * RATE | 0);
   }
   const all = new Float32Array(at + 0.3 * RATE);
   for (const [o, c] of parts) for (let i = 0; i < c.length; i++) all[o + i] += c[i];

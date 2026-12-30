@@ -35,9 +35,11 @@ git push ──> /hook (a doorbell) ──> GitHub connector: what really change
 - **Facts come from rules, jokes from AI.** `src/risks.js` finds things like dropped tables, removed login checks, committed secrets,
   disabled TLS checks and invisible characters. The model never decides what is risky, and Buck's small print is read straight from the rules.
 - **Buck may exaggerate feelings, not facts.** Plain code looks for numbers, names and technologies that aren't in the diff,
-  then the model rereads its own claims as a strict fact checker (not the joke price at the end). Lines that fail are replaced. Some mistakes still get through: trust the fine print.
-- **Free and local.** The writer is Qwen3.5-4B through llama.cpp, the voice is Kokoro-82M. Both run on the Sprite. No AI account, no AI key.
+  then the model rereads the claims it makes about the change as a strict fact checker. The joke price and the silly questions are not checked. Lines that fail are replaced. Some mistakes still get through: trust the fine print.
+- **Free and local.** The writer is Qwen3.5-4B through llama.cpp, the voice is Kyutai's Pocket TTS, with Kokoro-82M as the understudy. All of it runs on the Sprite's processor. No AI account, no AI key.
 - **It sleeps.** The model only stays in memory while it is needed (loaded, not mapped: a Sprite's dynamic memory [throws mapped files out](DEVLOG.md)), and the page hangs up its live connection after 3 quiet minutes, so the Sprite can nap.
+
+- **Nobody has to press anything.** A push wakes the Sprite; the agent reads the change, judges it, writes and records the show, and tells the team. If a push slips through, it looks again every morning.
 
 ## No secrets on the Sprite
 
@@ -52,11 +54,11 @@ git push ──> /hook (a doorbell) ──> GitHub connector: what really change
 ## Run it
 
 You need Node 22+. The page and the sample channels work straight after `git clone` with `npm start`.
-New pitches also need the setup step: x64 Linux (WSL works), about 4 GB of memory and 4 GB of disk.
+New pitches also need the setup step: x64 Linux (WSL works), about 4 GB of memory and 6 GB of disk.
 
 ```bash
 git clone https://github.com/bardhojorgo22-beep/big-push-energy && cd big-push-energy
-bash scripts/setup.sh     # about 3 GB: the model, the voice and llama.cpp
+bash scripts/setup.sh     # about 3.5 GB: the model, the voices and llama.cpp
 npm start                 # http://localhost:8080
 npm test
 ```
@@ -83,8 +85,10 @@ and sets a spending limit before it installs anything. The full checklist is in 
 ## Credits
 
 Buck, the set, the lettering and the sound effects are original, drawn and synthesised in code. Built by Joani with Claude Code.
-Model: [Qwen3.5-4B](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) (Apache-2.0). Voice: [Kokoro-82M](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) (Apache-2.0).
-Runtime: [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT), [kokoro-js](https://www.npmjs.com/package/kokoro-js) (Apache-2.0).
+Model: [Qwen3.5-4B](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) (Apache-2.0). Voice: [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) by Kyutai (code MIT, [model](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning) CC BY 4.0).
+Buck sounds like a built-in voice made from a public-domain [LibriVox](https://librivox.org) reading by Bill Boerst, chosen by [Voice-Zero](https://github.com/OwenTyme/voice-zero). The reader has nothing to do with this project and never said any of this.
+Understudy: [Kokoro-82M](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) (Apache-2.0).
+Runtime: [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT), [kokoro-js](https://www.npmjs.com/package/kokoro-js) (Apache-2.0), which installs [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (GPL-3.0-or-later) for pronunciation.
 A few test fixtures are small public commits from other projects, under their own licenses (`test/fixtures/manifest.json`).
 
 [MIT](LICENSE)

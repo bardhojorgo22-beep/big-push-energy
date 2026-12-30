@@ -63,7 +63,7 @@ function pieces(text, max) {
 export function captionsFor(lines, max = 74) {
   const out = [];
   for (const l of lines ?? []) {
-    const text = clean(l.text, 400).replace(/\S{25,}/g, (w) => w.match(/.{1,24}/gu).join(" ")), parts = pieces(text, max);
+    const text = clean(l.text, 400).replace(/\S{34,}/g, (w) => w.match(/.{1,24}/gu).join(" ")), parts = pieces(text, max);
     const sum = parts.reduce((n, p) => n + p.length, 0) || 1;
     let t = l.start;
     for (const p of parts) { const d = ((l.end - l.start) * p.length) / sum; out.push({ text: p, start: t, end: t + d }); t += d; }

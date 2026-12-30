@@ -40,7 +40,7 @@ test("captions end at a pause, not on a small word, and leave no short word alon
       assert.ok(text.every((x) => x.length <= max), why);
       assert.ok(Math.abs(caps[0].start - l.start) < 1e-6 && Math.abs(caps.at(-1).end - l.end) < 1e-6);
       for (const c of caps) assert.ok(Math.abs((c.end - c.start) / (l.end - l.start) - c.text.length / sum) < 1e-6);
-      for (const x of text.slice(0, -1)) assert.doesNotMatch(x, small, why);
+      text.slice(0, -1).forEach((x, i) => { if (x.length + 1 + text[i + 1].split(" ")[0].length <= max) assert.doesNotMatch(x, small, why); }); // a very long name may force it
       if (text.length > 1) assert.ok(/ /.test(text.at(-1)) || text.at(-1).length > 9, why);
     }
   }
