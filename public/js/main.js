@@ -115,6 +115,7 @@ $("#share").onclick = async () => {
 };
 $("#throw").onclick = () => show.throwRandom();
 
+addEventListener("pointerup", () => show.tapped()); addEventListener("keyup", () => show.tapped());
 const aim = $("#aim");
 let byKey = false;
 aim.addEventListener("click", (e) => {

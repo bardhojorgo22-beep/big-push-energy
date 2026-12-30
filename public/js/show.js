@@ -170,7 +170,7 @@ export class Show {
     Object.assign(this, { t: 0, line: -1, interrupted: 0, beat: 0, begged: 0, captionNow: null });
     this.set("play");
     this.captions = captionsFor(this.ep.pitch.lines, this.room());
-    if (!this.muted) unlock();
+    if (!this.muted) { unlock(); this.wake(); }
     sfx(this.tone === "stop" ? "alarm" : "sting");
     if (this.ep.hype) this.startClock();
     else if (intro && this.intro && !this.muted) this.entrance();
@@ -243,27 +243,37 @@ export class Show {
       clearTimeout(this.audioTimer);
       this.audioTimer = setTimeout(() => {
         if (this.state !== "play" || this.muted) return;
-        if (this.t < a.duration || !a.duration) { if (Math.abs(a.currentTime - this.t) > .2) a.currentTime = this.t; a.play().then(() => (this.sound = true), () => (this.sound = false)); }
+        if (this.t < a.duration || !a.duration) { if (Math.abs(a.currentTime - this.t) > .2) a.currentTime = this.t; this.speak(a); }
       }, delay * 1000);
     }
   }
+  /** Safari allows sound per audio element, and only one that was loaded during a tap. So one element says every pitch. */
   makeAudio() {
-    const url = new URL(this.ep.audio.url, location.href);
-    const a = new Audio(url.origin === location.origin ? url.href : "");
-    a.preload = "auto";
+    const url = new URL(this.ep.audio.url, location.href), a = this.voice ??= new Audio();
+    a.preload = "auto"; a.src = url.origin === location.origin ? url.href : ""; a.load();
     return a;
   }
-  stopAudio() { clearTimeout(this.audioTimer); this.after?.forEach(clearTimeout); this.introAudio?.pause(); if (this.audio) { this.audio.pause(); this.audio = null; } this.sound = false; }
+  /** Called during a tap, so the voice may start later. */
+  wake() { if (this.ep?.audio?.url) this.audio ??= this.makeAudio(); }
+  /** Plays the voice. If the browser refuses, the captions keep going and the set says how to get the sound. */
+  speak(a) {
+    const go = this.goes = (this.goes ?? 0) + 1, last = () => go === this.goes && a === this.audio;
+    a.play().then(() => { if (last()) { this.sound = true; this.setBlocked(false); } }, (e) => { if (last()) { this.sound = false; this.setBlocked(e?.name === "NotAllowedError"); } });
+  }
+  setBlocked(b) { if (!!this.blocked === b) return; this.blocked = b; if (b) this.wall = performance.now() - this.t * 1000; this.osd(); }
+  /** Any tap counts as permission: the voice joins in where the captions are. */
+  tapped() { if (!this.blocked || this.muted || this.state !== "play") return; unlock(); this.audio?.load(); this.startClock(); }
+  stopAudio() { clearTimeout(this.audioTimer); this.after?.forEach(clearTimeout); this.introAudio?.pause(); if (this.audio) { this.audio.pause(); this.audio = null; } this.sound = false; this.blocked = false; }
   hush() { clearTimeout(this.audioTimer); this.audio?.pause(); this.introAudio?.pause(); this.sound = false; }
 
   setMuted(m) {
     this.muted = m;
     setOn(!m && this.state !== "off");
-    if (this.state === "play" && !this.interrupted) { if (m) { this.hush(); this.wall = performance.now() - this.t * 1000; this.begged = 0; this.nextCard = 0; } else { unlock(); this.startClock(); } this.beatAt = 0; }
+    if (this.state === "play" && !this.interrupted) { if (m) { this.hush(); this.wall = performance.now() - this.t * 1000; this.begged = 0; this.nextCard = 0; } else { unlock(); this.wake(); this.startClock(); } this.beatAt = 0; } else if (!m && this.state !== "off") unlock();
     if (this.state === "idle") this.rest();
     this.osd(); this.go(600);
   }
-  osd() { $("#osd").textContent = this.muted && this.state !== "off" ? "MUTE" : ""; }
+  osd() { $("#osd").textContent = this.state === "off" ? "" : this.muted ? "MUTE" : this.blocked ? "TAP FOR SOUND" : ""; }
 
   pause() { // tab hidden: no frames, no sound
     cancelAnimationFrame(this.raf); this.raf = 0;
@@ -391,7 +401,7 @@ export class Show {
   }
 
   // ---------- spears ----------
-  toStage(clientX, clientY, el = this.actors) { const m = el.getScreenCTM(); return m ? new DOMPoint(clientX, clientY).matrixTransform(m.inverse()) : { x: 320, y: 240 }; }
+  toStage(clientX, clientY, el = this.actors) { const r = el.getBoundingClientRect(); return r.width ? { x: (clientX - r.left) / r.width * 640, y: (clientY - r.top) / r.height * 480 } : { x: 320, y: 240 }; } // getScreenCTM() forgets the camera's zoom in Safari
   hitTest(x, y) {
     const local = (el) => { const p = new DOMPoint(x, y).matrixTransform(this.actors.getScreenCTM()); return p.matrixTransform(el.getScreenCTM().inverse()); };
     const { head, torso } = this.buck.n, p = local(head), q = local(torso);

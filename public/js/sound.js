@@ -17,7 +17,8 @@ export function unlock() {
 /** Turns effects on or off; the audio engine sleeps while off. */
 export function setOn(v) {
   on = v;
-  if (ctx) v ? ctx.resume() : ctx.suspend();
+  if (v && ctx && navigator.audioSession) try { navigator.audioSession.type = "playback"; } catch { /* only iPhones have it: the silent switch would mute the effects but not the voice */ }
+  if (ctx) (v ? ctx.resume() : ctx.suspend())?.catch?.(() => {});
 }
 
 const env = (peak, at, len, attack = .005) => {
@@ -80,5 +81,7 @@ const SOUNDS = {
   off(t) { tone("sine", 900, 40, t, .4, .12); },
 };
 export function sfx(name) {
-  if (on && ctx?.state !== "closed" && SOUNDS[name]) SOUNDS[name](ctx.currentTime + .01);
+  if (!on || !ctx || ctx.state === "closed" || !SOUNDS[name]) return;
+  if (ctx.state !== "running") ctx.resume()?.catch?.(() => {}); // an iPhone stops it when the screen locks
+  SOUNDS[name](ctx.currentTime + .01);
 }
