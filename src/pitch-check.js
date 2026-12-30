@@ -2,8 +2,8 @@
 const NUM = { zero: 0, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100, thousand: 1000, million: 1e6 };
 const TECH = "python|javascript|typescript|java|rust|golang|ruby|php|kotlin|swift|react|vue|angular|svelte|node|deno|bun|docker|kubernetes|postgres|postgresql|mysql|sqlite|redis|mongodb|kafka|graphql|grpc|aws|azure|linux|windows|macos|android|ios|chrome|firefox|safari|openai|claude|gemini|llm|blockchain|crypto|bitcoin|wifi|bluetooth|oauth|jwt|ssl|tls|https|websocket|websockets|webpack|vite|eslint|jest|pytest|npm|yarn|pip|github|gitlab|slack|sql|css|html|json|yaml|xml|csv|pdf|api|cache|database|password|passwords|encryption|encrypted|firewall|virus|hacker|hackers|malware|ai|cloud|server|servers|memory leak|race condition|bitcoin".split("|");
 const RUDE = /\b(damn|hell|crap|shit\w*|fuck\w*|bitch\w*|ass|asses|asshole|bastard|sex\w*|porn\w*|nude|naked|drug\w*|cocaine|suicid\w*|kill\w*|murder\w*|dead|death|die|dies|dying|corpse|cancer|disease|nazi\w*|hitler|terroris\w*|bomb\w*|god|jesus|allah|muslim\w*|christian\w*|jew\w*|trump|biden|putin|idiot\w*|stupid|moron\w*|retard\w*|slave\w*|gay|lesbian|trans|fat|ugly wife|gun|guns|shoot\w*|rape\w*|slap\w* you|punch\w*|hit you|beat you|hurt you|junkie\w*|pills?|addict\w*|overdos\w*|drunk\w*|cops|fbi|prison|jail|nuclear|toilet)\b/i;
-const OVERCLAIM = /\b(guarantee\w*|never (?:crash|fail|break|worry)\w*|(?:any|every|all) (?:single )?(?:bug|typo|error|mistake|crash|problem|hacker)\w*|100 ?%|unbreakable|unhackable|bug-?free|forever|completely (?:safe|secure))\b/i;
-const FROM_EXAMPLE = /\b(oven\w*|baguette\w*|bak(?:e|es|ing|ery)|crumbs?|burns?|tray|watter|watering|garden)\b/i;
+const OVERCLAIM = /\b(guarantee\w*|never (?:crash|fail|break|worry)\w*|(?:any|every|all) (?:[\w-]+ )?(?:bug|typo|error|mistake|crash|problem|hacker)\w*|100 ?%|unbreakable|unhackable|bug-?free|forever|completely (?:safe|secure))\b/i;
+const FROM_EXAMPLE = /\b(oven\w*|baguette\w*|bak(?:e|es|ing|ery)|crumbs?|burns?|trays?|watter|watering|garden)\b/i;
 
 // "Saves your RAM!" sounds true and isn't in the diff. An effect may only be claimed if the commit itself talks about it.
 const EFFECTS = [
@@ -37,15 +37,20 @@ export function lineProblems(key, text, source) {
 
   if (OVERCLAIM.test(text)) out.push(`promises too much ("${text.match(OVERCLAIM)[0]}")`);
   // (3000 and 9000 were removed from t: that is what every gadget on television is called)
-  const known = new Set((src.match(/\d+(?:\.\d+)*/g) ?? []).flatMap((n) => [n, ...n.split(".")]).map((n) => n.replace(/^0+(?=\d)/, "")));
-  for (const [w, n] of Object.entries(NUM)) if (new RegExp(`\\b${w}\\b`).test(src)) known.add(String(n));
+  const known = new Set((uncounted(t, src).match(/\d+(?:\.\d+)*/g) ?? []).flatMap((n) => [n, ...n.split(".")]).map((n) => n.replace(/^0+(?=\d)/, "")));
+  for (const [w, n] of Object.entries(NUM)) if (new RegExp(`\\b${w}\\b`).test(uncounted(t, src))) known.add(String(n));
   for (const n of [...known]) if (/^\d{2,9}$/.test(n) && +n >= 16) known.add(String(+n + 1)); // "one more than the limit" is a fair example
   for (const n of t.replace(/(\d),(?=\d{3})/g, "$1").match(/\d+(?:\.\d+)*/g) ?? []) if (n !== "1" && !known.has(n.replace(/^0+(?=\d)/, ""))) out.push(`the number ${n} isn't in the diff`);
-  for (const w of t.match(/\b[a-z]+\b/g) ?? []) if (w in NUM && NUM[w] < 100 && !known.has(String(NUM[w])) && ![...known].some((k) => k.length > 1 && spells(k, w))) out.push(`the number "${w}" isn't in the diff`);
+  for (const w of t.match(/\b[a-z]+\b/g) ?? []) if (w in NUM && NUM[w] < 100 && !known.has(String(NUM[w])) && !(inRow(w, t) && [...known].some((k) => k.length > 1 && spells(k, w)))) out.push(`the number "${w}" isn't in the diff`);
   for (const w of text.match(/\b[\w-]+(?:[._/][\w-]+)+(?:\(\))?|\b[a-z]+[A-Z]\w*(?:\(\))?|\b\w+\(\)/g) ?? []) if (!src.includes(norm(w).replace(/\(\)$/, "")) && !/^\d/.test(w)) out.push(`"${w}" isn't in the diff`);
   for (const w of TECH) if (new RegExp(`\\b${w}\\b`).test(t) && !src.includes(w.replace(/s$/, ""))) out.push(`"${w}" isn't in the diff`);
   return [...new Set(out)];
 }
+/** "Adds 3 tests" is no proof of three new features: a count of tests only backs a line that talks about tests. */
+const uncounted = (t, src) => (/\btest/.test(t) ? src : src.replace(/\b\d+ (?:new )?tests?\b/g, "tests"));
+/** Said next to another number word ("sixteen thousand", "four oh four")? A lone "three" is not backed by a 203. */
+const ROW = `(?:${Object.keys(NUM).join("|")}|one|oh|point)`;
+const inRow = (w, t) => new RegExp(`\\b${ROW}(?:[ -]|,? and )${w}\\b|\\b${w}(?:[ -]|,? and )${ROW}\\b`).test(t);
 /** "sixteen" may be part of saying 16384 */
 function spells(k, w) { const n = String(NUM[w]); return k.startsWith(n) || k.endsWith(n) || (NUM[w] < 10 && k.includes(n) && k.length > 2) || (NUM[w] >= 20 && k.includes(n[0])); }
 
