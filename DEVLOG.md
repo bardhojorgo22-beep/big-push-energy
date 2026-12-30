@@ -288,3 +288,13 @@ KeyError: 'mood'
 ```
 
 A test now checks that the installer sends what the voice expects.
+
+The next live show was in the new voice, but told the ready-made joke. Log from the Sprite:
+
+```
+model: awake after 12.2 s, read 1373 tokens at 115/s, wrote 189 at 8.3/s, 46.6 s in all
+pitch: try 1: -7 hook reveal offer product
+pitch: template, 47 s, watch
+```
+
+His first try failed our checks, and a second one was only allowed to start within 45 seconds. The first takes 45 to 47 on a Sprite, so luck decided. It is 75 now. The hard stop at 150 seconds and the spending cap have not moved.
