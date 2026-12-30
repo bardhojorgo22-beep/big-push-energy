@@ -48,6 +48,15 @@ test('files that only move are not called replaced or changed', async () => {
   const r = await air([one], [{ push: commit(2, 'Tidy', [moved('a.png', 'img/a.png'), moved('b.png', 'img/b.png'), moved('c.js', 'src/c.js')]) }]);
   assert.deepEqual(r.facts.changes, ['Moves or renames 3 files, such as a.png to img/a.png']); assert.equal(r.facts.verdict, 'calm');
 });
+test('moves and binary files are told as what they are', async () => {
+  const added = (f) => file(f, null, { status: 'added' }), removed = (f) => file(f, null, { status: 'removed' });
+  for (const [files, says] of [
+    [[moved('a.js', 'src/a.js')], ['Moves a.js from the top folder to src']], [[moved('src/a.js', 'a.js')], ['Moves a.js from src to the top folder']],
+    [[moved('src/a.js', 'test/a.js')], ['Moves a.js from src to test']], [[moved('guide.md', 'docs/guide.md')], ['Moves guide.md from the top folder to docs']],
+    [[added('data/model.dat')], ['Adds the new file data/model.dat']], [[removed('app.sqlite')], ['Deletes app.sqlite']],
+    [[added('a.png'), added('b.png')], ['Adds 2 images or other binary files']], [[removed('a.png'), removed('b.png')], ['Deletes 2 images or other binary files']], [[added('a.png'), removed('b.png')], ['Changes 2 images or other binary files']],
+  ]) { const r = await air([one], [{ push: commit(2, 'Files', files) }]); assert.equal(r.told.length, 1); assert.deepEqual(r.facts.changes, says); }
+});
 test('thirty commits are one message; three quick pushes are told once each, together or apart', async () => {
   const many = Array.from({ length: 30 }, (_, i) => commit(100 + i, `Step ${i + 1}`, [i === 4 ? drop : file(`src/m${i}.js`, `@@ -1 +1 @@\n-let a = 1;\n+let a = ${i + 2};`)]));
   const r = await air([one], [{ instead: [...many].reverse().concat(one) }]); assert.equal(r.told.length, 1); assert.equal(r.commit.count, 30); assert.equal(r.facts.verdict, 'stop'); assert.match(r.told[0], /pushed 30 commits/);
