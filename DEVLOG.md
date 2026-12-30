@@ -209,3 +209,18 @@ Reading the same 54 commits again, some lines said nothing: "Adds `const literal
 nextcloud/server 744ddb1 84 files
    - Updates the translations for 4 languages: Swedish, Catalan, Dutch and Chinese (Taiwan)
 ```
+
+### 30 December, 06:00: looking for misses
+
+The last check looked for false alarms. This one took public commits whose titles announce something risky. Dropped columns and switched-off HTTPS checks were caught, but four commits that removed a login check "looked calm" or got only a small note: the rule knew names like `requireAdmin`, not a plain "if not logged in, stop". Now:
+
+```
+[look] Remove authentication check from app.py
+   ! medium: Removes a check for being logged in
+[look] Remove email verification checks in authentication
+   ! medium: Removes a check for a verified email
+[look] Remove mandatory 2FA and restore [...] password login
+   ! medium: Removes a check for two-step login
+```
+
+One false alarm went too: a security scanner that searches for `csrf_exempt` was accused of using it.

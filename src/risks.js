@@ -219,6 +219,19 @@ function namedDrop(file, add) {
 const GUARD = /(?:@|\b)(requireAuth\w*|require_?login|login_required|permission_required|user_passes_test|require_permissions?|ensure_?(?:Authenticated|LoggedIn|Admin)\w*|isAuthenticated|is_authenticated|authenticate_user!?|authenticate!|authorize!|authorize_\w+!?|verifyToken|verify_token|verifyJwt|verify_jwt\w*|jwt\.verify|jwtVerify|checkAuth\w*|check_?permissions?|has_?permission\w*|requirePermission\w*|requireRole\w*|hasRole|has_role|requireAdmin\w*|require_admin\w*|isAdmin|is_admin|is_superuser|PreAuthorize|RolesAllowed|Secured|UseGuards|Authenticated|AuthGuard|authMiddleware|auth_middleware|AuthRequired|BasicAuth|csrfProtection|verify_authenticity_token|protect_from_forgery|timingSafeEqual|ConstantTimeCompare|compare_digest)\b/i;
 const GUARD_ALL = new RegExp(GUARD.source, 'gi');
 
+// "if (!loggedIn) return": the plain version of a guard, with no well-known name to look for.
+const ASKS = [['being logged in', /(?:^|[^a-z])(?:is_?)?(?:logged_?in|signed_?in|authenticated)\b/i], ['a verified email', /email_?verified\b/i], ['two-step login', /\baal2\b|\b(?:has_?)?(?:totp|mfa|2fa|two_?factor)\w*/i]];
+const STOPS = /\b(?:return|redirect\w*|raise|throw|abort|exit|stop|sign_?out|deny)\b/i;
+function plainStop(gone, came, added) {
+  for (let i = 0; i < gone.length; i++) {
+    const m = /\b(?:if|unless)\b(.*)/.exec(gone[i].code || ''); if (!m) continue;
+    const [what, re] = ASKS.find(([, x]) => x.test(m[1])) || [];
+    if (!what || !(/^\s*unless/.test(gone[i].code) || /!|\bnot\b|\bfalse\b/i.test(m[1])) || re.test(added)) continue;
+    if (gone.slice(i, i + 14).some((l, k) => STOPS.test(k ? l.bare : /\b(?:if|unless)\b(.*)/.exec(l.bare)?.[1] || ''))) return { what, line: gone[i] };
+  }
+  return null;
+}
+
 function authRemoved(file, add, files) {
   if (file.status === 'removed') return;
   const added = file.hunks.flatMap((h) => h.lines.filter((l) => l.t === '+').map((l) => l.bare)).join('\n');
@@ -249,6 +262,9 @@ function authRemoved(file, add, files) {
         const where = route ? ` on ${show(`${route.method} ${route.path}`.trim(), 50)}` : owner?.type === 'function' ? ` in ${show(owner.name, 40)}()` : '';
         const moved = elsewhere.includes(what.toLowerCase());
         add({ id: 'auth-removed', level: moved ? 'medium' : 'high', items: [show(what, 40)], title: (n) => `Removes the ${list(n)} check${where}`, why: moved ? 'The same check was added in another file, so it may only have moved.' : 'People who used to be stopped here may now get through.', check: 'Confirm another check covers this, and test it while logged out.', file, line: came[0]?.n ?? h.lines[j]?.n ?? g.o, raw: g.text });
+      } else {
+        const p = !holds && plainStop(gone, came, added);
+        if (p) add({ id: 'auth-stop-removed', level: 'medium', items: [p.what], title: (n) => `Removes a check for ${list(n)}`, why: 'People who used to be stopped here may now get through.', check: 'Confirm another check covers this, and test it while logged out.', file, line: came[0]?.n ?? h.lines[j]?.n ?? p.line.o, raw: p.line.text });
       }
       i = j - 1;
     }
@@ -516,6 +532,7 @@ export function findRisks(data, { deadline = Infinity } = {}) {
           if (!m || r.not?.test(text) || r.raw?.test(l.text)) continue;
           // The rule text itself, in a list of patterns, is not an offence.
           if (!r.bare && new RegExp('^\\s*(?:re|pattern|regex)\\s*[:=]').test(l.code)) continue;
+          if (r.id === 'auth-skipped' && /\\[bsw]/.test(l.code)) continue; // a scanner's own search pattern
           const level = r.id === 'shell-input' && !USERISH.test(text) && r.level === 'high' ? 'medium' : r.level;
           add({ id: r.id, level, title: () => r.title(m), why: r.why, check: r.check, file: f, line: l.n, raw: l.text });
         }
