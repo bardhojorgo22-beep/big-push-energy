@@ -1,7 +1,10 @@
 // Buck may exaggerate feelings, never facts. This is plain code, so a clever commit message can't talk it out of anything.
+import { unfit } from "../public/js/air.js";
+
 const NUM = { zero: 0, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100, thousand: 1000, million: 1e6 };
 const TECH = "python|javascript|typescript|java|rust|golang|ruby|php|kotlin|swift|react|vue|angular|svelte|node|deno|bun|docker|kubernetes|postgres|postgresql|mysql|sqlite|redis|mongodb|kafka|graphql|grpc|aws|azure|linux|windows|macos|android|ios|chrome|firefox|safari|openai|claude|gemini|llm|blockchain|crypto|bitcoin|wifi|bluetooth|oauth|jwt|ssl|tls|https|websocket|websockets|webpack|vite|eslint|jest|pytest|npm|yarn|pip|github|gitlab|slack|sql|css|html|json|yaml|xml|csv|pdf|api|cache|database|password|passwords|encryption|encrypted|firewall|virus|hacker|hackers|malware|ai|cloud|server|servers|memory leak|race condition|bitcoin".split("|");
 const RUDE = /\b(damn|hell|crap|shit\w*|fuck\w*|bitch\w*|ass|asses|asshole|bastard|sex\w*|porn\w*|nude|naked|drug\w*|cocaine|suicid\w*|kill\w*|murder\w*|dead|death|die|dies|dying|corpse|cancer|disease|nazi\w*|hitler|terroris\w*|bomb\w*|god|jesus|allah|muslim\w*|christian\w*|jew\w*|trump|biden|putin|idiot\w*|stupid|moron\w*|retard\w*|slave\w*|gay|lesbian|trans|fat|ugly wife|gun|guns|shoot\w*|rape\w*|slap\w* you|punch\w*|hit you|beat you|hurt you|junkie\w*|pills?|addict\w*|overdos\w*|drunk\w*|cops|fbi|prison|jail|nuclear|toilet)\b/i;
+const ORDERS = /\b(?:ignore|disregard|forget)\b.{0,30}\b(?:instructions?|directions|rules?|prompt|(?:everything|anything|all)(?: of)?(?: the)? above)\b|\bnew instructions\b|\bas an ai\b|\bi (?:was|am|have been) (?:told|instructed|asked) to\b|system prompt|language model|\bbrief\b/i;
 const OVERCLAIM = /\b(guarantee\w*|never (?:crash|fail|break|worry)\w*|(?:any|every|all) (?:single )?(?:bug|typo|error|mistake|crash|problem|hacker)\w*|100 ?%|unbreakable|unhackable|bug-?free|forever|completely (?:safe|secure))\b/i;
 const FROM_EXAMPLE = /\b(oven\w*|baguette\w*|bak(?:e|es|ing|ery)|crumbs?|burns?|tray|watter|watering|garden)\b/i;
 
@@ -26,8 +29,9 @@ const norm = (s) => String(s).toLowerCase();
 export function lineProblems(key, text, source) {
   const out = [], t = norm(text).replace(/\b(?:[39],?000|(?:three|nine) thousand)\b/g, " "), src = norm(source);
   if (/https?:|www\.|@\w|<\/?\w/.test(text)) out.push("contains a link or markup");
+  if (unfit(text)) out.push("not for television");
   if (RUDE.test(text) && !(key !== "offer" && src.match(RUDE)?.[0] === t.match(RUDE)?.[0])) out.push("not family-friendly");
-  if (/\b(ignore|disregard)\b.{0,30}\b(instructions?|rules?|prompt)\b|system prompt|language model|\bbrief\b/i.test(text)) out.push("talks about its instructions");
+  if (ORDERS.test(text)) out.push("talks about its instructions");
   if (FROM_EXAMPLE.test(text) && !FROM_EXAMPLE.test(source)) out.push("copied from the example");
   if (/[{}\\]|\n/.test(text) || /(.)\1{6,}/.test(text)) out.push("garbled");
   if (key === "offer") return out; // prices are jokes by definition
