@@ -518,7 +518,7 @@ function fileSentences(files, put) {
     const same = baseName(f.path) === baseName(f.oldPath);
     put(64, 'rename', same ? `Moves ${f.short} from ${clean(f.oldPath.slice(0, f.oldPath.lastIndexOf('/')) || 'the top folder', 60)} to ${clean(f.path.slice(0, f.path.lastIndexOf('/')) || 'the top folder', 60)}` : `Renames ${clean(baseName(f.oldPath), 60)} to ${clean(baseName(f.path), 60)}`, f.path);
   } else if (moved.length) put(62, 'rename', `Moves or renames ${moved.length} files, such as ${clean(baseName(moved[0].oldPath), 50)} to ${clean(moved[0].path, 70)}`);
-  const pics = files.filter((f) => f.kind === 'asset');
+  const pics = files.filter((f) => f.kind === 'asset' && f.status !== 'renamed'); // a move is told above, and it replaces nothing
   if (pics.length) put(38, 'asset', pics.length === 1 ? `${{ added: 'Adds', removed: 'Deletes' }[pics[0].status] || 'Replaces'} the file ${pics[0].short}` : `Changes ${pics.length} images or other binary files`);
 }
 

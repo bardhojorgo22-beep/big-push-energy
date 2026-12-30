@@ -110,18 +110,18 @@ async function viaConnector(path, options) {
     const body = (await readText(res, 20_000).catch(() => '')).replace(/\s+/g, ' ').slice(0, 160);
     if (res.status === 404) throw new Error(`GitHub found nothing at ${path.split('?')[0]}. Check the name, and that the connector may read this repository.`);
     if (res.status === 403 && /endpoint not allowed|denies all/i.test(body)) throw new Error('The GitHub connector\'s access rules do not allow this Sprite to read that address.');
-    throw new Error(`The GitHub connector answered ${res.status}.${res.status === 403 || res.status === 429 ? ' It may be out of requests for this hour.' : ''}`);
+    throw Object.assign(new Error(`The GitHub connector answered ${res.status}.${res.status === 403 || res.status === 429 ? ' It may be out of requests for this hour.' : ''}`), { status: res.status });
   }
   return JSON.parse(await readText(res));
 }
 const readOne = async (repo, sha, branch, options) => fromGitHubCommit(await viaConnector(`/repos/${repo}/commits/${sha}`, options), { repo, branch });
 
-// Newest first. -> [{ sha, title, author, date }]
+// Newest first. -> [{ sha, title, author, date }]. An empty repository gives the all-zero sha, as in GitHub's own push messages, so its first commit counts as a push.
 export async function latestCommits(repo, branch, options = {}) {
   const name = checkRepo(repo, options.allow);
   const q = new URLSearchParams({ per_page: String(options.count || 10) });
   if (branch) q.set('sha', String(branch).slice(0, 250));
-  const list = await viaConnector(`/repos/${name}/commits?${q}`, options);
+  const list = await viaConnector(`/repos/${name}/commits?${q}`, options).catch((e) => { if (e.status === 409) return [{ sha: '0'.repeat(40) }]; throw e; });
   return (Array.isArray(list) ? list : []).filter((c) => FULL_SHA.test(c?.sha || '')).map((c) => ({ sha: c.sha, title: String(c.commit?.message || '').split('\n', 1)[0].slice(0, 300), author: String(c.commit?.author?.name || '').slice(0, 100), date: c.commit?.author?.date || null }));
 }
 
@@ -133,6 +133,8 @@ export async function readPush({ repo, before, after, branch = null }, options =
   if (!FULL_SHA.test(before || '') || ZERO.test(before) || before === after) return readOne(name, after, branch, options);
   let json = null;
   try { json = await viaConnector(`/repos/${name}/compare/${before}...${after}`, options); } catch { /* force-pushed: the old commit may be gone */ }
-  if (!json?.commits?.length || json.commits.length === 1 || json.status === 'diverged') return readOne(name, after, branch, options);
+  if (json?.status === 'behind') throw Object.assign(new Error('The branch was moved back to an older commit, so there is nothing new to read.'), { nothingNew: true });
+  // A forced push ('diverged') is read whole too: the risky commit may not be the last one.
+  if (!json?.commits?.length || json.commits.length === 1) return readOne(name, after, branch, options);
   return fromGitHubCompare(json, { repo: name, branch });
 }
