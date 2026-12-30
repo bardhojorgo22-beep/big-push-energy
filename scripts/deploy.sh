@@ -36,7 +36,7 @@ check() {
   [ -n "${WATCH:-}" ] || echo "note: WATCH is empty, so no pushes will be watched"
   [ -n "${SLACK_CHANNEL:-}" ] || echo "note: SLACK_CHANNEL is empty, so nothing goes to Slack"
   env -u FLY_API_TOKEN node --test </dev/null >/tmp/bpe-tests.txt 2>&1 || die "tests fail, see /tmp/bpe-tests.txt"
-  grep -E '^ℹ (pass|fail)' /tmp/bpe-tests.txt; echo "ready: $(git log --oneline | head -1)"
+  grep -E '^(ℹ|#) (pass|fail) ' /tmp/bpe-tests.txt; echo "ready: $(git log --oneline | head -1)"
 }
 
 # GitHub's permission covers every repo of the account. Fly's gateway narrows it to the one we watch, and Slack to posting.
