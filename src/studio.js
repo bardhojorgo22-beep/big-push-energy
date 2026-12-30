@@ -20,6 +20,9 @@ function stayAwake() { execFile("sprite-env", ["keep-awake", "--for", "3m"], { t
 /** The writer needs about 3 GB. If nobody is waiting for it, it leaves before the voice comes in. */
 async function restWriter() { (await import("./model.js")).stopModel(); }
 
+/** What the writer went through, for the log: which lines were refused, never what they said. */
+const note = (m) => console.log(`pitch: ${/^(try \d+: \S+|fact check|model: .{0,60})/.exec(m)?.[0] ?? "?"} ${[...m.matchAll(/"?(product|tagline|hook|reveal|demo|but_wait|offer)"?: ?/g)].map((x) => x[1]).join(" ")}`);
+
 export class Studio {
   constructor({ data = process.env.BPE_DATA || path.resolve("data"), samples = path.resolve("samples"), config, parts = {} } = {}) {
     Object.assign(this, { data, samplesDir: samples, config, waiting: [], jobs: new Map(), onEpisode: () => {}, live: true });
@@ -103,8 +106,9 @@ export class Studio {
   async #make(j) {
     try {
       j.state = "reading"; const a = await j.reading;
-      j.state = "writing"; const thrifty = this.meter?.spent() >= this.meter?.modelCap; // almost out of money: the facts still go out, with a ready-made joke
-      const pitch = await this.parts.writePitch(a, thrifty ? { askModel: async () => { throw new Error("saving the last cents"); } } : {});
+      j.state = "writing"; const t0 = Date.now(), thrifty = this.meter?.spent() >= this.meter?.modelCap; // almost out of money: the facts still go out, with a ready-made joke
+      const pitch = await this.parts.writePitch(a, { log: note, ...(thrifty ? { askModel: async () => { throw new Error("saving the last cents"); } } : {}) });
+      console.log(`pitch: ${pitch.writer}, ${((Date.now() - t0) / 1000).toFixed(0)} s, ${j.source}`);
       await this.parts.restWriter(); j.state = "voicing"; const id = newId(); let audio = null;
       try {
         const v = await this.parts.speak(pitch.lines, path.join(this.data, "audio", `${id}.wav`));

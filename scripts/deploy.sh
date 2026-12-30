@@ -111,6 +111,7 @@ case $DO in
     [[ ${2:-} =~ ^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/commit/[0-9a-f]{7,40}$ ]] || die "give the link of a public commit"
     sp file push -o "$ORG" -s "$S" scripts/why.mjs "$APP/scripts/why.mjs" >/dev/null
     T1=${THREADS:-4}; on --timeout 5m -- sh -c "cd $APP && BPE_LLAMA_PORT=8098 BPE_THREADS=$T1 node scripts/why.mjs $2"; sp usage -o "$ORG" "$S" --start 1h ;;
+  logs) sp logs -o "$ORG" --service http --no-tail "$S" | tail -"${2:-60}" ;;
   usage) sp usage -o "$ORG" "$S" --start 7d; sp spend-limit -o "$ORG" "$S" ;;
   limit) [[ ${2:-} =~ ^0\.[0-9]{1,2}$ ]] || die "give an amount under one dollar, like 0.60"; sp spend-limit set -o "$ORG" "$S" "$2" ;;
   off) sp config update -o "$ORG" "$S" --url-auth sprite; sp stop -o "$ORG" "$S"; echo "Off air. Nothing was deleted; '$0 on' brings it back." ;;
