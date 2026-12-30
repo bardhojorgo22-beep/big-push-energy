@@ -74,6 +74,23 @@ const SHOULD = [
   ['pickle', [['a.py', '+    data = pickle.loads(blob)']], 'unsafe-load'],
   ['weak random', [[J, '+const resetToken = Math.random().toString(36);']], 'weak-random'],
   ['logged', [[J, '+console.log("login", user.email, password);']], 'secret-logged'],
+  ['c# attribute removed', [['Controllers/UsersController.cs', '-    [Authorize(Roles = "Admin")]\n     [HttpDelete("{id}")]\n     public IActionResult Remove(int id)']], 'auth-removed'],
+  ['c# class attribute removed', [['Controllers/UsersController.cs', '-[Authorize]\n public class UsersController : ControllerBase']], 'auth-removed'],
+  ['symfony attribute removed', [['src/Controller/A.php', "-    #[IsGranted('ROLE_ADMIN')]\n     public function remove(int $id): Response {"]], 'auth-removed'],
+  ['laravel authorize removed', [['app/Http/A.php', "     public function destroy(User $user) {\n-        $this->authorize('delete', $user);\n         $user->delete();"]], 'auth-removed'],
+  ['rust layer removed', [['src/main.rs', '     .route("/admin", get(admin))\n-    .layer(middleware::from_fn(require_auth))\n     .with_state(s);']], 'auth-removed'],
+  ['csrf off in spring', [['src/main/java/A.java', '+        http.csrf(AbstractHttpConfigurer::disable);']], 'auth-skipped'],
+  ['csrf off in a lambda', [['src/main/java/A.java', '+        http.csrf(csrf -> csrf.disable());']], 'auth-skipped'],
+  ['csrf off in kotlin', [['src/main/kotlin/A.kt', '+        csrf { disable() }']], 'auth-skipped'],
+  ['tls java', [['src/A.java', '+        client.setSSLHostnameVerifier(NoopHostnameVerifier.INSTANCE);']], 'tls-off'],
+  ['tls java lambda', [['src/A.java', '+        conn.setHostnameVerifier((host, session) -> true);']], 'tls-off'],
+  ['tls kotlin', [['src/A.kt', '+        .hostnameVerifier { _, _ -> true }']], 'tls-off'],
+  ['tls c#', [['A.cs', '+        handler.ServerCertificateCustomValidationCallback = (m, c, ch, e) => true;']], 'tls-off'],
+  ['tls c# ready made', [['A.cs', '+        handler.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;']], 'tls-off'],
+  ['tls laravel', [['app/A.php', '+        $r = Http::withoutVerifying()->get($url);']], 'tls-off'],
+  ['secret rust', [['src/a.rs', `+const API_KEY: &str = "${fake.random}";`]], 'secret-maybe'],
+  ['secret with a type', [['src/a.ts', `+const apiKey: string = "${fake.random}";`]], 'secret-maybe'],
+  ['secret php define', [['config.php', `+define('API_KEY', '${fake.random}');`]], 'secret-maybe'],
 ];
 for (const [what, files, id] of SHOULD) test(`finds: ${what}`, () => {
   const { risks } = run(files).facts;
@@ -130,6 +147,13 @@ const QUIET = [
   ['jwt verify kept', [[J, '-const u = jwt.verify(t, k);\n+const u = jwt.verify(t, k, { algorithms: ["HS256"] });']]],
   ['dev dependency', [['package.json', '   "devDependencies": {\n-    "eslint": "^8.0.0"\n+    "eslint": "^9.0.0"\n   }']]],
   ['type field', [['src/a.ts', '-  isAdmin: boolean;\n+  role: string;']]],
+  ['c# attribute moved to the class', [['Controllers/A.cs', '+[Authorize]\n public class A : ControllerBase\n {\n-    [Authorize]\n     [HttpGet]\n     public IActionResult Get()']]],
+  ['c# attribute changed', [['Controllers/A.cs', '-    [Authorize]\n+    [Authorize(Policy = "Staff")]\n     public IActionResult Get()']]],
+  ['c# action removed', [['Controllers/A.cs', '-    [Authorize]\n-    [HttpGet]\n-    public IActionResult Get()\n-    {\n-        return Ok();\n-    }\n     // end']]],
+  ['auth option off', [['a.py', '-    r = call(url, require_auth=False)\n+    r = call(url)']]],
+  ['real certificate callbacks', [['A.cs', '+        handler.ServerCertificateCustomValidationCallback = (m, c, ch, e) => e == SslPolicyErrors.None;'], ['src/A.java', '+import org.apache.http.conn.ssl.NoopHostnameVerifier;\n+        conn.setHostnameVerifier((host, session) -> host.equals(expected));']]],
+  ['csrf kept', [['src/main/java/A.java', '+        http.csrf(csrf -> csrf.csrfTokenRepository(repo)).cors(c -> c.disable());']]],
+  ['typed names of secrets', [['src/a.rs', '+const API_KEY_HEADER: &str = "x-acme-api-key";\n+const SECRET_NAME: &str = "projects/acme/secrets/db";'], ['config.php', "+define('PASSWORD_MIN', 'twelve');"]]],
 ];
 for (const [what, files] of QUIET) test(`stays quiet: ${what}`, () => {
   const loud = run(files).facts.risks;
@@ -142,6 +166,7 @@ test('secrets never appear in any output', () => {
     const out = JSON.stringify(run([[J, `+const a${k} = '${line}';\n+${line}`], [`src/${k === 'password' || k === 'random' ? 'x' : v}.js`, '+let a = 1;']], `add ${line}`));
     assert.ok(!out.includes(v), `${k} leaked`);
   }
+  for (const [p, l] of [['src/a.rs', `const API_KEY: &'static str = "${fake.random}";`], ['config.php', `define('API_KEY', '${fake.random}');`]]) assert.ok(!JSON.stringify(run([[p, `+${l}`]], l)).includes(fake.random), `${p} leaked`);
   assert.ok(!JSON.stringify(run([['k.txt', `+${pem}\n+${pemBody}`]])).includes(pemBody.slice(0, 30)));
   assert.ok(!JSON.stringify(run([['.env.production', `+DB_PASSWORD=${fake.password}\n+NAME=x`, 'added']])).includes(fake.password));
 });
