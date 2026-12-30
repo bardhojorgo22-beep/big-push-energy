@@ -510,18 +510,19 @@ function fileSentences(files, put) {
   if (a.length && a.length <= 2) for (const f of a) {
     const syms = inside(f, '+');
     const trig = f.kind === 'ci' && /\/workflows\//.test(f.path) ? workflowTrigger(f) : '';
-    put(base([f]), 'file', `Adds the new ${what[f.kind]} ${f.short} (${n(f.additions, 'line')})${syms.length ? ` with ${join(syms)}` : ''}${trig}`, `${f.path} ${syms.join(' ')}`);
+    put(base([f]), 'file', `Adds the new ${f.additions ? `${what[f.kind]} ${f.short} (${n(f.additions, 'line')})` : `file ${f.short}`}${syms.length ? ` with ${join(syms)}` : ''}${trig}`, `${f.path} ${syms.join(' ')}`);
   } else if (a.length) put(base(a), 'file', `Adds ${a.length} new files: ${join([...a].sort((x, y) => y.additions - x.additions).map((f) => f.short))}`, a.map((f) => f.path).join(' '));
   const g = code(gone);
-  if (g.length && g.length <= 2) for (const f of g) { const syms = inside(f, '-'); put(base([f]) - 2, 'filegone', `Deletes ${f.short} (${n(f.deletions, 'line')})${syms.length ? `, which held ${join(syms)}` : ''}`, `${f.path} ${syms.join(' ')}`); } else if (g.length) put(base(g) - 2, 'filegone', `Deletes ${g.length} files (${n(g.reduce((s, f) => s + f.deletions, 0), 'line')}): ${join([...g].sort((x, y) => y.deletions - x.deletions).map((f) => f.short))}`, g.map((f) => f.path).join(' '));
+  if (g.length && g.length <= 2) for (const f of g) { const syms = inside(f, '-'); put(base([f]) - 2, 'filegone', `Deletes ${f.short}${f.deletions ? ` (${n(f.deletions, 'line')})` : ''}${syms.length ? `, which held ${join(syms)}` : ''}`, `${f.path} ${syms.join(' ')}`); } else if (g.length) put(base(g) - 2, 'filegone', `Deletes ${g.length} files (${n(g.reduce((s, f) => s + f.deletions, 0), 'line')}): ${join([...g].sort((x, y) => y.deletions - x.deletions).map((f) => f.short))}`, g.map((f) => f.path).join(' '));
   const moved = files.filter((f) => f.status === 'renamed' && f.oldPath);
+  const folder = (p) => clean(p.slice(0, Math.max(0, p.lastIndexOf('/'))) || 'the top folder', 60);
   if (moved.length === 1) {
     const f = moved[0];
     const same = baseName(f.path) === baseName(f.oldPath);
-    put(64, 'rename', same ? `Moves ${f.short} from ${clean(f.oldPath.slice(0, f.oldPath.lastIndexOf('/')) || 'the top folder', 60)} to ${clean(f.path.slice(0, f.path.lastIndexOf('/')) || 'the top folder', 60)}` : `Renames ${clean(baseName(f.oldPath), 60)} to ${clean(baseName(f.path), 60)}`, f.path);
+    put(64, 'rename', same ? `Moves ${f.short} from ${folder(f.oldPath)} to ${folder(f.path)}` : `Renames ${clean(baseName(f.oldPath), 60)} to ${clean(baseName(f.path), 60)}`, f.path);
   } else if (moved.length) put(62, 'rename', `Moves or renames ${moved.length} files, such as ${clean(baseName(moved[0].oldPath), 50)} to ${clean(moved[0].path, 70)}`);
-  const pics = files.filter((f) => f.kind === 'asset');
-  if (pics.length) put(38, 'asset', pics.length === 1 ? `${{ added: 'Adds', removed: 'Deletes' }[pics[0].status] || 'Replaces'} the file ${pics[0].short}` : `Changes ${pics.length} images or other binary files`);
+  const pics = files.filter((f) => f.kind === 'asset' && f.status !== 'renamed'); // a move is told above, and it replaces nothing
+  if (pics.length) put(38, 'asset', pics.length === 1 ? `${{ added: 'Adds', removed: 'Deletes' }[pics[0].status] || 'Replaces'} the file ${pics[0].short}` : `${pics.every((f) => f.status === pics[0].status) && { added: 'Adds', removed: 'Deletes' }[pics[0].status] || 'Changes'} ${pics.length} images or other binary files`);
 }
 
 function workflowTrigger(f) {
@@ -670,8 +671,9 @@ function describe(data) {
   dependencySentences(files, put, just('deps', 'lock', 'ci', 'config'));
   configSentences(files, put);
   bodySentences(files, put, lines <= 40);
-  testSentences(files, put, just('test'));
-  docSentences(files, put, just('docs'));
+  const edited = files.filter((f) => f.status !== 'renamed' || f.additions || f.deletions); // a file that only moved was not updated
+  testSentences(edited, put, just('test'));
+  docSentences(edited, put, just('docs'));
   quietSentences(files, put);
 
   out.sort((a, b) => b.score - a.score || a.i - b.i);

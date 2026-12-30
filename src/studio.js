@@ -99,7 +99,7 @@ export class Studio {
     this.#work(); return j;
   }
   #fail(j, e) {
-    j.refund?.(); j.state = "failed"; j.error = e.friendly ? e.message : "Something fell off the set. Try another commit.";
+    j.refund?.(); j.state = "failed"; j.nothingNew = e.nothingNew; j.error = e.friendly ? e.message : "Something fell off the set. Try another commit.";
     if (!e.friendly) console.error("episode:", e.message);
   }
 
@@ -151,8 +151,8 @@ export class Studio {
     if (before === newest.sha) return;
     if (before) {
       const j = this.#queue({ key: `${w.repo}@${newest.sha}`.toLowerCase(), source: "watch", private: !!w.private, fetch: () => this.parts.github.readPush({ repo: w.repo, before, after: newest.sha, branch: w.branch }, { allow: this.config.watch.map((x) => x.repo) }) });
-      await j.done; if (j.state !== "done") throw new Error(j.error); // stays unseen, so the next ring tries again
-      await this.#tell(j.episode);
+      await j.done; if (j.state !== "done" && !j.nothingNew) throw new Error(j.error); // stays unseen, so the next ring tries again
+      if (!j.nothingNew) await this.#tell(j.episode);
     }
     this.seen[key] = newest.sha; await fs.writeFile(path.join(this.data, "seen.json"), JSON.stringify(this.seen));
   }

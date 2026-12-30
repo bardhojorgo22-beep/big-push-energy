@@ -22,6 +22,7 @@ export async function startFakeGateway({ commits = {}, compares = {}, port = 0, 
     if ((m = /^\/v1\/gateway\/github\/conn_gh1\/repos\/([^/]+\/[^/]+)\/(.*)$/.exec(p)) && github) {
       const list = commits[m[1]];
       if (!list) return send(404, { message: 'Not Found' });
+      if (m[2] === 'commits' && !list.length) return send(409, { message: 'Git Repository is empty.' }); // as GitHub does
       if (m[2] === 'commits') return send(200, list.slice(0, Number(url.searchParams.get('per_page')) || 30).map(({ files, ...c }) => c));
       const one = /^commits\/(.+)$/.exec(m[2]);
       if (one) { const c = list.find((x) => x.sha.startsWith(one[1])); return c ? send(200, c) : send(422, { message: 'No commit found for SHA' }); }
