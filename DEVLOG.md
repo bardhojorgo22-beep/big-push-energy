@@ -279,3 +279,12 @@ These numbers say he moves more, not that he is funny. Only ears can say that.
 A speech recogniser listened to every recording again. It heard the shouted "It's BUCK PUSHWELL!" as a swear word, and "BUCK PUSHWELL here!" too. The opening is now "This is BUCK PUSHWELL!", heard correctly by two recognisers, twice each, and he never shouts the word Buck.
 
 The phone page was poor as well: a small TV, the verdict a long scroll away, the paste box at the very bottom. TV, captions, verdict and remote now fit on one screen, with the paste box right below.
+
+The first deploy of this went out with the old voice. The installer's sound check left out the mood that the new voice needs, so it gave up, and the understudy took over as designed. The deploy only mentioned it in passing:
+
+```
+note: no natural voice, the old one speaks
+KeyError: 'mood'
+```
+
+A test now checks that the installer sends what the voice expects.

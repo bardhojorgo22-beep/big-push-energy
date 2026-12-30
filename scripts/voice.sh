@@ -13,6 +13,6 @@ tar xzf "$T/uv.tgz" -C "$T" --strip-components=1
 "$T/uv" pip install -q --python models/voice/bin/python --index-url https://download.pytorch.org/whl/cpu torch==2.16.0+cpu
 "$T/uv" pip install -q --python models/voice/bin/python pocket-tts==4.0.1 tokenizers==0.23.3 praat-parselmouth==0.4.7
 rm -rf models/uvcache
-N=$(echo '{"voice":"stuart_bell","lines":[{"text":"Testing, one, two."}]}' | models/voice/bin/python -I src/say.py 2>/dev/null | wc -c)
-[ "$N" -gt 40000 ] || { echo "the natural voice says nothing"; exit 1; }
+N=$(echo '{"voice":"stuart_bell","lines":[{"text":"Testing, ONE, two!","mood":"yell"}]}' | models/voice/bin/python -I src/say.py 2>models/voice/last-error | wc -c)
+[ "$N" -gt 40000 ] || { echo "the natural voice says nothing: $(tail -n 1 models/voice/last-error)"; exit 1; }
 echo "$WANT" > models/voice/installed; echo "natural voice ready"

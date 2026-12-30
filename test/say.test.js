@@ -17,3 +17,9 @@ test("every spoken line gets its recording, and a pause stays a pause", async ()
 test("a voice that stops early or says nothing is not used", async () => {
   for (const body of ["process.exit(1)", "process.stdin.resume()", GOOD.replace("of o.lines", "of o.lines.slice(1)")]) { const { stderr } = await record(body); assert.match(stderr, /natural voice: the voice stopped/); }
 });
+
+test("the installer's sound check sends what the voice expects", async () => {
+  const sh = await (await import("node:fs/promises")).readFile(new URL("../scripts/voice.sh", import.meta.url), "utf8");
+  const order = JSON.parse(sh.match(/echo '(\{.*\})' \|/)[1]);
+  assert.ok(order.voice && order.lines.length && order.lines.every((l) => l.text && l.mood)); // without a mood it failed live, and the old voice spoke
+});

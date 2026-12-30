@@ -102,7 +102,7 @@ def main():
     torch.set_num_threads(int(os.environ.get("VOICE_THREADS", "4")))
     model = TTSModel.load_model(temp=order.get("temp", .5)); voice = model.get_state_for_audio_prompt(order["voice"])
     for i, line in enumerate(order["lines"]):
-        feel, parts = FEEL.get(line["mood"], FEEL["normal"]), []
+        line.setdefault("mood", "normal"); feel, parts = FEEL.get(line["mood"], FEEL["normal"]), []
         for k, p in enumerate(phrases(line["text"])):
             x = trim(take(model, voice, calm(p), 7 + 31 * i + 7 * k, line["mood"] == "legal"))
             x = edge(act(x, p, feel, min(3, k) * feel["climb"]), feel["edge"])
