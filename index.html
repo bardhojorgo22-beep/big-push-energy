@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; img-src 'self' data:; media-src 'self' blob:">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Big Push Energy</title>
+<meta name="description" content="An agent that watches GitHub pushes, says what changed and flags what is risky. Then a late-night TV salesman tries to sell you the commit.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Big Push Energy">
+<meta property="og:description" content="You push. He yells. The risky bits get flagged.">
+<meta property="og:image" content="./og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Buck Pushwell, a TV salesman in an ugly knitted jumper, sells a commit next to a blender.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#2b170c">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./js/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#facts">Skip the TV, go to the facts</a>
+<header class="top">
+  <h1>Big Push Energy</h1>
+  <p>Watches GitHub pushes and flags the risky ones. Then Buck sells them.</p>
+</header>
+<main class="room">
+  <section class="watch" aria-label="The TV">
+    <div class="tv">
+      <div class="screen" id="screen">
+        <div class="cam" id="cam">
+          <svg id="bg" viewBox="0 0 640 480" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+          <svg id="actors" viewBox="0 0 640 480" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+        </div>
+        <svg id="gfx" viewBox="0 0 640 480" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+        <p class="legal" id="legal" aria-hidden="true"></p>
+        <div class="ticker" aria-hidden="true"><div id="ticker"></div></div>
+        <p class="osd" id="osd" aria-hidden="true"></p>
+        <div class="vhs" aria-hidden="true"></div>
+        <button class="aim" id="aim" type="button" aria-label="Aim at Buck. Arrow keys move the target, Space throws a foam spear."></button>
+        <div class="card" id="card" hidden></div>
+      </div>
+      <div class="chin">
+        <p class="cc" id="cc"></p>
+        <div class="start" id="start">
+          <button type="button" id="turnon">Turn on the TV</button>
+          <button type="button" id="turnon-quiet">Captions only, no sound</button>
+        </div>
+        <span class="badge" id="badge" aria-hidden="true" hidden>Pushtron</span>
+      </div>
+    </div>
+    <div class="remote" role="group" aria-label="TV remote">
+      <div class="keys">
+        <button type="button" class="key mute" id="mute" aria-pressed="false"><b>Mute</b><kbd>M</kbd></button>
+        <button type="button" class="key throw" id="throw" disabled><b>Throw foam spear</b></button>
+        <button type="button" class="key" id="replay"><b>Replay</b></button>
+      </div>
+      <div class="channels" id="channels" role="group" aria-label="Sample commits"></div>
+    </div>
+  </section>
+
+  <section class="own" aria-labelledby="own-h">
+    <h2 id="own-h">Try it on a real commit</h2>
+    <form id="pitch" novalidate>
+      <label for="url">Paste any public GitHub commit</label>
+      <p id="formmsg" class="formmsg" role="alert"></p>
+      <div class="row">
+        <input id="url" name="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://github.com/owner/repo/commit/…" aria-describedby="left formmsg">
+        <button type="submit" id="sell">Sell it</button>
+      </div>
+      <p id="progress" class="progress" role="status"></p>
+      <p id="left" class="left"></p>
+    </form>
+    <button type="button" id="order" class="order" hidden>Order now!</button>
+    <button type="button" id="share" class="share" hidden>Send this show to a friend</button>
+  </section>
+
+  <article class="sheet" id="facts" tabindex="-1" aria-label="The fine print"></article>
+
+  <section class="guide" aria-labelledby="guide-h">
+    <h2 id="guide-h">Reruns</h2>
+    <ol id="reruns"></ol>
+  </section>
+  <ul id="status" class="status" aria-label="Agent status"></ul>
+</main>
+<p id="say" class="sr" role="status"></p>
+<noscript><p class="nojs">The TV needs JavaScript. Without it there is no Buck, which some people prefer.</p></noscript>
+</body>
+</html>
