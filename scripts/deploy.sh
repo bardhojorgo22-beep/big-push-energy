@@ -8,11 +8,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 FLY=${FLY:-$(command -v fly || command -v flyctl || echo fly)}; export FLY_NO_UPDATE_CHECK=1
-S=${SPRITE:-big-push-energy}; LABEL=big-push-energy; APP=/home/sprite/bpe; DO=${1:-check}
+S=${SPRITE:-big-push-energy}; LABEL=big-push-energy; APP=/home/sprite/bpe; DO=${1:-check}; SAID= AT=
 MONTH_LIMIT=${MONTH_LIMIT:-0.45}   # dollars per calendar month (UTC): Fly itself stops the Sprite there. Two months fit in the $1.
 SPEND_CAP=${SPEND_CAP:-0.60}       # dollars in total: our own meter stops visitor pitches there, the reruns keep going
-say() { printf '\n== %s\n' "$*"; }
-die() { printf '\nSTOPPED: %s\nNothing after this point was done. Fix it and run the same command again.\n' "$*" >&2; exit 1; }
+say() { AT=$*; printf '\n== %s\n' "$*"; }
+die() { SAID=1; printf '\nSTOPPED: %s\nNothing after this point was done. Fix it and run the same command again.\n' "$*" >&2; exit 1; }
+bye() { local c=$?; rm -rf "$T"; [ "$c" = 0 ] || [ -n "$SAID" ] || printf '\nSTOPPED: "%s" failed%s. The reason is just above.\nNothing after this point was done. Fix it and run the same command again.\n' "$DO" "${AT:+ at \"$AT\"}" >&2; }
+cents() { [[ $1 =~ ^0\.([1-9][0-9]?|0[1-9])$ ]]; } # 0.01 to 0.99. Not zero: that could mean "no limit"
 : "${ORG:?Set ORG to your Fly.io organization (fly orgs list)}"
 sp() { "$FLY" sprites "$@"; }
 on() { sp exec -o "$ORG" -s "$S" "$@"; }
@@ -33,6 +35,7 @@ check() {
   git fetch -q origin && [ "$(git rev-parse HEAD)" = "$(git rev-parse '@{u}')" ] || die "this commit is not on GitHub yet"
   [[ -z ${WATCH:-} || $WATCH =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "WATCH must be one repo, like me/my-repo"
   [[ -z ${SLACK_CHANNEL:-} || $SLACK_CHANNEL =~ ^[CG][A-Z0-9]{6,}$ ]] || die "SLACK_CHANNEL must be the channel's ID, like C0123456"
+  cents "$MONTH_LIMIT" && cents "$SPEND_CAP" || die "MONTH_LIMIT and SPEND_CAP must be under one dollar, like 0.45"
   [ -n "${WATCH:-}" ] || echo "note: WATCH is empty, so no pushes will be watched"
   [ -n "${SLACK_CHANNEL:-}" ] || echo "note: SLACK_CHANNEL is empty, so nothing goes to Slack"
   env -u FLY_API_TOKEN node --test </dev/null >/tmp/bpe-tests.txt 2>&1 || die "tests fail, see /tmp/bpe-tests.txt"
@@ -67,8 +70,8 @@ push() {
   say "Sending the code"
   git archive --format=tar.gz -o "$T/app.tgz" HEAD
   sp file push -o "$ORG" -s "$S" "$T/app.tgz" /tmp/app.tgz
-  on -- sh -c "mkdir -p $APP/data && tar xzf /tmp/app.tgz -C $APP" # /tmp/app.tgz stays: it belongs to root there
-  URL=$(url); [ -n "$URL" ] || die "the Sprite has no address"
+  on -- sh -c "mkdir -p $APP/data && tar tzf /tmp/app.tgz >/dev/null && tar xzf /tmp/app.tgz -C $APP" || die "the code did not arrive whole or could not be unpacked" # looks first: half an archive must not touch the running show. /tmp/app.tgz stays: it belongs to root there
+  URL=$(url) || die "the Sprite has no address"
   WATCH=${WATCH:-} SLACK_CHANNEL=${SLACK_CHANNEL:-} URL=$URL node -e '
     const e = process.env; console.log(JSON.stringify({ watch: e.WATCH ? [{ repo: e.WATCH }] : [], slackChannel: e.SLACK_CHANNEL || null, tvUrl: e.URL }, null, 2))' > "$T/config.json"
   git rev-parse --short HEAD > "$T/version"; sp file push -o "$ORG" -s "$S" "$T/version" "$APP/data/version"
@@ -86,7 +89,7 @@ serve() {
 
 smoke() {
   say "Testing the real address"
-  local u id; u=$(url)
+  local u id; u=$(url) || die "the Sprite has no address"
   for i in $(seq 20); do curl -fsS -m 10 "$u/healthz" 2>/dev/null && break; [ "$i" = 20 ] && die "it does not answer at $u"; sleep 3; done; echo
   [ "$DO" != update ] || curl -fsS -m 10 "$u/healthz" | grep -q "\"$(git rev-parse --short HEAD)\"" || die "the old version is still answering"
   curl -fsS -m 20 "$u/" | grep -q "Big Push Energy" || die "the page is wrong"
@@ -96,7 +99,7 @@ smoke() {
   echo "all good: $u"
 }
 
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+T=$(mktemp -d); trap bye EXIT
 case $DO in
   check) check ;;
   up)
@@ -118,8 +121,12 @@ case $DO in
     T1=${THREADS:-4}; on --timeout 5m -- sh -c "cd $APP && BPE_LLAMA_PORT=8098 BPE_THREADS=$T1 node scripts/why.mjs $2"; sp usage -o "$ORG" "$S" --start 1h ;;
   logs) sp logs -o "$ORG" --service http --no-tail "$S" | tail -"${2:-60}" ;;
   usage) sp usage -o "$ORG" "$S" --start 7d; sp spend-limit -o "$ORG" "$S" ;;
-  limit) [[ ${2:-} =~ ^0\.[0-9]{1,2}$ ]] || die "give an amount under one dollar, like 0.60"; sp spend-limit set -o "$ORG" "$S" "$2" ;;
-  off) sp config update -o "$ORG" "$S" --url-auth sprite; sp stop -o "$ORG" "$S"; echo "Off air. Nothing was deleted; '$0 on' brings it back." ;;
+  limit) cents "${2:-}" || die "give an amount under one dollar, like 0.60"; sp spend-limit set -o "$ORG" "$S" "$2" || die "Fly did not accept the limit; '$0 usage' shows the one that counts" ;;
+  off) BAD= # one failing half must not keep the other from being tried
+    sp config update -o "$ORG" "$S" --url-auth sprite || BAD="the address is still public"
+    sp stop -o "$ORG" "$S" || BAD+="${BAD:+, and }the Sprite was not stopped"
+    [ -z "$BAD" ] || die "$BAD"
+    echo "Off air. Nothing was deleted; '$0 on' brings it back." ;;
   on) sp config update -o "$ORG" "$S" --url-auth public; smoke ;;
   *) die "unknown step '$DO'" ;;
 esac
