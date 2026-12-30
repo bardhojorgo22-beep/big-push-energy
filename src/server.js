@@ -2,6 +2,7 @@ import http from "node:http";
 import fs from "node:fs/promises";
 import { createReadStream, readFileSync } from "node:fs";
 import path from "node:path";
+import { pipeline } from "node:stream";
 import { Limits, Gate } from "./limits.js";
 import { Studio } from "./studio.js";
 import { Meter } from "./meter.js";
@@ -33,12 +34,14 @@ export function createApp({ studio, limits = new Limits(), publicDir = path.reso
   async function file(req, res, full, cache) {
     const st = await fs.stat(full).catch(() => null);
     if (!st?.isFile()) return json(res, 404, { error: "Nothing on this channel." });
-    const head = { ...SAFE, "content-type": TYPES[path.extname(full)] ?? "application/octet-stream", "cache-control": cache, "accept-ranges": "bytes" };
-    const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? ""); let start = 0, end = st.size - 1, code = 200;
+    const etag = `"${st.size.toString(36)}-${Math.trunc(st.mtimeMs).toString(36)}"`;
+    const head = { ...SAFE, "content-type": TYPES[path.extname(full)] ?? "application/octet-stream", "cache-control": cache, "accept-ranges": "bytes", etag };
+    if (String(req.headers["if-none-match"] ?? "").split(",").some((t) => t.trim().replace(/^W\//, "") === etag)) { res.writeHead(304, head); return res.end(); }
+    const m = [undefined, etag].includes(req.headers["if-range"]) && /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? ""); let start = 0, end = st.size - 1, code = 200;
     if (m) { start = +m[1]; if (m[2]) end = Math.min(end, +m[2]); if (start > end) { res.writeHead(416, { "content-range": `bytes */${st.size}` }); return res.end(); } code = 206; head["content-range"] = `bytes ${start}-${end}/${st.size}`; }
     res.writeHead(code, { ...head, "content-length": end - start + 1 });
     if (req.method === "HEAD") return res.end();
-    createReadStream(full, { start, end }).on("error", () => res.destroy()).pipe(res);
+    pipeline(createReadStream(full, { start, end }), res, () => {}); // closes the file too when a visitor leaves halfway; .pipe() never did
   }
 
   return http.createServer(async (req, res) => {

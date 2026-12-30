@@ -97,3 +97,20 @@ test("an office full of visitors behind one address can all open the page and wa
     assert.equal(await get("/", 1), 0, "and the page itself still opens");
   } finally { await s.end(); }
 });
+test("a visitor who leaves in the middle of the sound doesn't leave the file open", { skip: process.platform !== "linux" }, async () => {
+  const s = await setup(); try {
+    const wav = path.join(s.studio.data, "audio", "long-tape.wav"); await fs.writeFile(wav, ""); await fs.truncate(wav, 32 * 1024 * 1024);
+    const open = async () => (await Promise.all((await fs.readdir("/proc/self/fd")).map((f) => fs.readlink(`/proc/self/fd/${f}`).catch(() => "")))).filter((f) => f === wav).length;
+    for (let i = 0; i < 5; i++) { const stop = new AbortController(), r = await fetch(s.base + "/audio/long-tape.wav", { signal: stop.signal }), rd = r.body.getReader(); await rd.read(); if (!i) assert.equal(await open(), 1); stop.abort(); await rd.read().catch(() => {}); }
+    for (let i = 0; i < 100 && (await open()); i++) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(await open(), 0);
+  } finally { await s.end(); } });
+test("a file that hasn't changed isn't sent twice, and a changed one is never glued to an old half", async () => {
+  const s = await setup(); try {
+    const wav = path.join(s.studio.data, "audio", "same-tape.wav"), get = (headers) => fetch(s.base + "/audio/same-tape.wav", { headers }); await fs.writeFile(wav, "0123456789");
+    const tag = (await get({})).headers.get("etag"); assert.ok(tag);
+    for (const t of [tag, `W/${tag}`, `"old", ${tag}`]) { const r = await get({ "if-none-match": t }); assert.equal(r.status, 304, t); assert.equal(await r.text(), ""); assert.equal(r.headers.get("etag"), tag); }
+    assert.equal((await get({ range: "bytes=2-3", "if-range": tag })).status, 206);
+    await fs.writeFile(wav, "a longer tape"); const r = await get({ range: "bytes=2-3", "if-range": tag }); assert.equal(r.status, 200); assert.equal(await r.text(), "a longer tape");
+    assert.equal((await get({ "if-none-match": tag })).status, 200);
+  } finally { await s.end(); } });
