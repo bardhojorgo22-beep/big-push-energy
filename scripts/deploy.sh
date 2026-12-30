@@ -114,11 +114,6 @@ case $DO in
     [[ ${2:-} =~ ^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/commit/[0-9a-f]{7,40}$ ]] || die "give the link of a public commit"
     sp file push -o "$ORG" -s "$S" scripts/why.mjs "$APP/scripts/why.mjs" >/dev/null
     T1=${THREADS:-4}; on --timeout 5m -- sh -c "cd $APP && BPE_LLAMA_PORT=8098 BPE_THREADS=$T1 node scripts/why.mjs $2"; sp usage -o "$ORG" "$S" --start 1h ;;
-  memory) on -- sh -c "grep -E 'Mem|Swap|Cached|Shmem|Slab|SUnrec|AnonPages|Mapped|Unevict|Mlocked|PageTables|Balloon|Huge|Percpu|Active|Inactive' /proc/meminfo; df -h -t tmpfs; ps -eo pid,etimes,rss,vsz,args --sort=-rss | cut -c1-120 | head -14; cat /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.max; ls -la /dev/shm /tmp | head -30" ;;
-  grab) sp file push -o "$ORG" -s "$S" scripts/grab.mjs "$APP/scripts/grab.mjs" >/dev/null; on --timeout 2m -- sh -c "cd $APP && node --expose-gc scripts/grab.mjs" ;;
-  speed) sp file push -o "$ORG" -s "$S" scripts/speed.mjs "$APP/scripts/speed.mjs" >/dev/null; on --timeout 2m -- sh -c "cd $APP && node scripts/speed.mjs" ;;
-  pressure) sp file push -o "$ORG" -s "$S" scripts/pressure.mjs "$APP/scripts/pressure.mjs" >/dev/null; sp file push -o "$ORG" -s "$S" src/model.js "$APP/src/model.js" >/dev/null; on --timeout 3m -- sh -c "cd $APP && BPE_LLAMA_PORT=8098 BPE_THREADS=4 node scripts/pressure.mjs; pkill -f '[p]ort 8098'; ps -eo pid,etimes,time,rss,comm --sort=-rss | head -5" ;;
-  threads) sp file push -o "$ORG" -s "$S" scripts/threads.mjs "$APP/scripts/threads.mjs" >/dev/null; on --timeout 6m -- sh -c "cd $APP && BPE_LLAMA_PORT=8098 node scripts/threads.mjs ${2:-4}; pkill -f '[p]ort 8098'; echo left over: \$(pgrep -fc '[p]ort 8098'); uptime; ps -eo pid,etimes,time,comm --sort=-time | head -6" ;;
   logs) sp logs -o "$ORG" --service http --no-tail "$S" | tail -"${2:-60}" ;;
   usage) sp usage -o "$ORG" "$S" --start 7d; sp spend-limit -o "$ORG" "$S" ;;
   limit) [[ ${2:-} =~ ^0\.[0-9]{1,2}$ ]] || die "give an amount under one dollar, like 0.60"; sp spend-limit set -o "$ORG" "$S" "$2" ;;

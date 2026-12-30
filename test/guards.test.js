@@ -86,3 +86,15 @@ test("a fresh push opens the page; an old one leaves it to the samples", async (
     x.s.index = [{ ...e, createdAt: new Date(Date.now() - 3600e3).toISOString() }]; const s = await x.s.state(); assert.equal(s.now, null); assert.equal(s.episodes.length, 1);
   } finally { await x.end(); }
 });
+test("a commit that got the ready-made joke gets one more try, and a good pitch is kept", async () => {
+  const link = `https://github.com/o/r/commit/${"a".repeat(40)}`, writers = ["template", "template", "model"]; let n = 0;
+  const go = async (x) => { const r = await x.s.request(link, none), j = x.s.jobs.get(r.job); await j.done; return x.s.job(r.job).episodeId; };
+  const x = await studio({ writePitch: async (a) => ({ ...template(a), lines: [], writer: writers[n++] }) }); try {
+    const a = await go(x), b = await go(x), c = await go(x); assert.notEqual(a, b); assert.equal(b, c); assert.equal(n, 2); // two bad ones: stop trying
+  } finally { await x.end(); }
+  n = 1; const y = await studio({ writePitch: async (a) => ({ ...template(a), lines: [], writer: writers[n++] }) }); try {
+    const a = await go(y), b = await go(y); assert.notEqual(a, b); assert.equal(await go(y), b); assert.equal(n, 3);
+    y.s.index[0].writer = "template"; y.s.index.length = 1; // no turns left: the old show still plays
+    const r = await y.s.request(link, { take: () => "no turns", refund() {} }); assert.equal(y.s.job(r.job).episodeId, b);
+  } finally { await y.end(); }
+});

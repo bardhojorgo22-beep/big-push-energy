@@ -12,7 +12,7 @@ async function setup({ config, limits, parts = {}, slow = 0 } = {}) {
   };
   const studio = new Studio({ data: dir, samples: path.join(dir, "none"), config, parts: {
     github, analyze: (r) => ({ commit: r.commit, facts, forModel: "x" }), listConnectors: async () => ({ github: "g", slack: "s" }), stayAwake() {},
-    writePitch: async (a) => { made++; await new Promise((r) => setTimeout(r, slow)); const p = template(a); return { ...p, lines: [{ text: p.hook, mood: "yell" }], writer: "template" }; },
+    writePitch: async (a) => { made++; await new Promise((r) => setTimeout(r, slow)); const p = template(a); return { ...p, lines: [{ text: p.hook, mood: "yell" }], writer: "model" }; },
     speak: async (l, f) => { await fs.writeFile(f, Buffer.alloc(1000)); return { lines: l.map((x) => ({ ...x, start: 0, end: 1 })), duration: 1, envelope: [0] }; },
     slack: { postToSlack: async (e, o) => { told.push([e, o]); } }, ...parts } });
   await studio.open(); const server = createApp({ studio, limits }); await new Promise((r) => server.listen(0, "127.0.0.1", r));

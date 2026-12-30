@@ -43,10 +43,10 @@ export class Studio {
   }
   async close() { const { stopModel } = await import("./model.js"); stopModel(); }
 
-  #card(e) { return { id: e.id, commit: e.commit, verdict: e.facts.verdict, product: e.pitch.product, source: e.source, createdAt: e.createdAt, private: !!e.private }; }
+  #card(e) { return { id: e.id, commit: e.commit, verdict: e.facts.verdict, product: e.pitch.product, source: e.source, createdAt: e.createdAt, private: !!e.private, writer: e.pitch.writer }; }
 
   async state() {
-    const listed = this.index.filter((e) => e.source === "watch" && !e.private).slice(0, 20).map(({ private: _, ...e }) => e);
+    const listed = this.index.filter((e) => e.source === "watch" && !e.private).slice(0, 20).map(({ private: _, writer: __, ...e }) => e);
     const links = await this.#links();
     // a fresh push opens the show; after half an hour a first-time visitor gets the best sample instead, and the push is a rerun
     const fresh = listed[0] && (!this.sampleList.length || Date.now() - Date.parse(listed[0].createdAt) < 30 * 60_000);
@@ -72,17 +72,22 @@ export class Studio {
     let target; try { target = this.parts.github.parseCommitUrl(link); } catch (e) { return { code: 400, error: e.message }; }
     const key = `${target.owner}/${target.repo}@${target.sha}`.toLowerCase();
     const broke = this.meter?.spent() >= this.meter?.visitorCap;
-    const known = [...this.jobs.values()].find((j) => j.key === key && !j.private && j.state !== "failed") ?? this.#aired(target);
-    if (known) return { job: known.id };
+    const known = [...this.jobs.values()].findLast((j) => j.key === key && !j.private && j.state !== "failed") ?? this.#aired(target);
+    if (known && !this.#worthAnotherGo(known, broke)) return { job: known.id };
     if (broke) return { code: 503, error: "Buck has shouted his way through the whole budget: this demo runs on one dollar. The sample channels still work!" };
-    if (this.waiting.length >= MAX_WAITING) return { code: 429, error: "All our operators are busy! Try again in a minute." };
-    const no = take(); if (no) return { code: 429, error: no };
+    if (this.waiting.length >= MAX_WAITING) return known ? { job: known.id } : { code: 429, error: "All our operators are busy! Try again in a minute." };
+    const no = take(); if (no) return known ? { job: known.id } : { code: 429, error: no };
     return { job: this.#queue({ key, refund, source: "visitor", fetch: () => this.parts.github.readPublicCommit(link) }).id };
   }
   /** the same commit twice costs nothing: hand back the pitch that was already made */
   #aired({ owner, repo, sha }) {
     const e = [...this.index, ...(this.sampleCommits ?? [])].find((x) => !x.private && x.commit.repo.toLowerCase() === `${owner}/${repo}`.toLowerCase() && x.commit.sha.startsWith(sha.toLowerCase()));
     if (!e) return null; const j = { id: newId(), key: "", state: "done", episodeId: e.id }; this.#remember(j); return j;
+  }
+  /** Buck fell back on the ready-made joke for this commit. He gets one more try, not endless ones. */
+  #worthAnotherGo(job, broke) {
+    const e = this.index.find((x) => x.id === job.episodeId); if (broke || !e || e.source !== "visitor" || e.writer !== "template") return false;
+    return this.index.filter((x) => x.source === "visitor" && x.commit.repo === e.commit.repo && x.commit.sha === e.commit.sha).length < 2;
   }
   #remember(j) { this.jobs.set(j.id, j); if (this.jobs.size > 300) this.jobs.delete(this.jobs.keys().next().value); }
 
