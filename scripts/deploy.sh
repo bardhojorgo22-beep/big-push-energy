@@ -38,7 +38,7 @@ check() {
   cents "$MONTH_LIMIT" && cents "$SPEND_CAP" || die "MONTH_LIMIT and SPEND_CAP must be under one dollar, like 0.45"
   [ -n "${WATCH:-}" ] || echo "note: WATCH is empty, so no pushes will be watched"
   [ -n "${SLACK_CHANNEL:-}" ] || echo "note: SLACK_CHANNEL is empty, so nothing goes to Slack"
-  env -u FLY_API_TOKEN node --test </dev/null >/tmp/bpe-tests.txt 2>&1 || die "tests fail, see /tmp/bpe-tests.txt"
+  env -u FLY_API_TOKEN node --test </dev/null >/tmp/bpe-tests.txt 2>&1 || { grep -E "^ *(✖|not ok)|Error|expected|actual" /tmp/bpe-tests.txt | head -40; die "tests fail, see /tmp/bpe-tests.txt"; }
   grep -E '^(ℹ|#) (pass|fail) ' /tmp/bpe-tests.txt; echo "ready: $(git log --oneline | head -1)"
 }
 
