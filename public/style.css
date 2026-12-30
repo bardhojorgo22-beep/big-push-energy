@@ -107,6 +107,7 @@ button { cursor: pointer; }
 .row button:disabled { background: #a3936a; cursor: default; }
 .formmsg:not(:empty) { margin: 5px 0 7px; padding: 9px 13px; background: #fff; color: #9c0d07; font-weight: 700; border-left: 6px solid var(--red); border-radius: 4px; overflow-wrap: anywhere; }
 .left { font-size: 14px; margin-top: 5px; }
+.share { margin-top: 8px; min-height: 44px; padding: 4px 0; border: 0; background: none; color: #ffd400; font: inherit; font-weight: 700; text-align: left; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; user-select: text; }
 
 /* ---------- the fine print ---------- */
 .sheet { background: var(--paper); color: var(--text); padding: 20px 22px 24px; box-shadow: 0 16px 36px rgb(0 0 0 / .5); overflow-wrap: anywhere; min-width: 0; font-size: 15.5px; }

@@ -20,11 +20,12 @@ async function api(path, options) {
   if (!res.ok) throw Object.assign(new Error(body?.error ? clean(body.error, 240) : res.status === 404 ? "That episode is not in the archive." : "The studio had a problem. Try again in a minute."), { status: res.status });
   return body;
 }
+const SHARE = "Send this show to a friend";
 const usable = (ep) => ep && ep.facts && ep.commit && ep.pitch;
 
 function put(ep, { play = false, back } = {}) {
   if (!usable(ep)) throw new Error("That episode arrived broken. Try another channel.");
-  current = ep;
+  current = ep; $("#share").hidden = !!ep.private || !ep.id; $("#share").textContent = SHARE;
   renderFacts(facts, ep, { back });
   show.load(ep);
   if (play && turnedOn) show.play();
@@ -101,6 +102,11 @@ $("#turnon").onclick = () => turnOn(false);
 $("#turnon-quiet").onclick = () => turnOn(true);
 $("#mute").onclick = () => setMuted(!show.muted);
 $("#replay").onclick = () => turnOn();
+$("#share").onclick = async () => {
+  const b = $("#share"), url = `${location.origin}/?e=${encodeURIComponent(current.id)}`, title = `Buck is selling: ${clean(current.pitch.product, 60)}`;
+  if (navigator.share && matchMedia("(pointer: coarse)").matches) return navigator.share({ title, url }).catch(() => {}); // closing the sheet is fine
+  try { await navigator.clipboard.writeText(url); b.textContent = "Link copied. Poor friend."; say("Link copied"); } catch { b.textContent = url; }
+};
 $("#throw").onclick = () => show.throwRandom();
 
 const aim = $("#aim");

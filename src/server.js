@@ -5,6 +5,7 @@ import path from "node:path";
 import { Limits, Gate } from "./limits.js";
 import { Studio } from "./studio.js";
 import { Meter } from "./meter.js";
+import { clean } from "./redact.js";
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".json": "application/json", ".wav": "audio/wav", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8", ".webmanifest": "application/manifest+json" };
 const SAFE = {
@@ -70,7 +71,9 @@ export function createApp({ studio, limits = new Limits(), publicDir = path.reso
       const full = path.normalize(path.join(publicDir, p === "/" ? "index.html" : decodeURIComponent(p)));
       if (!full.startsWith(publicDir + path.sep) || full.includes("\0")) return json(res, 404, { error: "Nothing on this channel." });
       if (p === "/" && /^https:\/\/[\w.-]+$/.test(studio.config?.tvUrl ?? "")) { // share cards need a full address
-        const page = (await fs.readFile(full, "utf8")).replace('content="/og.jpg"', `content="${studio.config.tvUrl}/og.jpg"`);
+        const e = url.searchParams.get("e") ?? "", ep = /^[a-z0-9-]{3,40}$/i.test(e) ? await studio.episode(e) : null;
+        const title = ep && !ep.private ? `Buck is selling: ${clean(ep.pitch.product, 60)}`.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`) : "Big Push Energy";
+        const page = (await fs.readFile(full, "utf8")).replace('content="/og.jpg"', `content="${studio.config.tvUrl}/og.jpg"`).replace('og:title" content="Big Push Energy"', () => `og:title" content="${title}"`);
         res.writeHead(200, { ...SAFE, "content-type": TYPES[".html"], "cache-control": "no-cache", "content-length": Buffer.byteLength(page) }); return res.end(req.method === "HEAD" ? undefined : page);
       }
       return await file(req, res, full, p === "/" ? "no-cache" : "public, max-age=300");

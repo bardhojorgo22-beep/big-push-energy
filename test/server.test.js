@@ -77,3 +77,14 @@ test("the share card gets a full address, and only from a clean one", async () =
     const s = await setup({ config: { watch: [], slackChannel: null, tvUrl } }); try { assert.match(await (await fetch(s.base + "/")).text(), want); } finally { await s.end(); }
   }
 });
+
+test("a shared link names its show, harmlessly, and never a private one", async () => {
+  const s = await setup({ config: { watch: [], slackChannel: null, tvUrl: "https://tv.example" } }); try {
+    const j = await s.finish((await s.call("/api/pitch", link("a"))).json.job), file = path.join(s.studio.data, "episodes", `${j.episodeId}.json`), ep = JSON.parse(await fs.readFile(file, "utf8"));
+    const page = async (q) => /og:title" content="([^\n]*)">/.exec(await (await fetch(`${s.base}/?e=${q}`)).text())[1];
+    ep.pitch.product = `The "$&" <script>`; await fs.writeFile(file, JSON.stringify(ep));
+    assert.equal(await page(j.episodeId), "Buck is selling: The &#34;$&#38;&#34; &#60;script&#62;");
+    for (const q of ["nope123", "..%2f..%2fseen", ""]) assert.equal(await page(q), "Big Push Energy");
+    ep.private = true; await fs.writeFile(file, JSON.stringify(ep)); assert.equal(await page(j.episodeId), "Big Push Energy");
+  } finally { await s.end(); }
+});
