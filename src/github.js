@@ -23,8 +23,9 @@ export function parseCommitUrl(input) {
   const m = /^\/([^/]+)\/([^/]+)\/(?:commit|pull\/\d{1,9}\/(?:commits|changes))\/([^/]+?)(?:\.(?:patch|diff))?\/?$/.exec(u.pathname);
   if (!m) throw friendly(/^\/[^/]+\/[^/]+\/pull\/\d+/.test(u.pathname) ? 'That is a whole pull request. Open its Commits tab and paste the link to one commit.' : HOW);
   const [, owner, repo, sha] = m;
-  if (!NAME.test(owner) || !REPO.test(repo) || /^\.{1,2}$/.test(repo) || !SHA.test(sha)) throw friendly(HOW);
-  return { owner, repo: repo.replace(/\.git$/, ''), sha: sha.toLowerCase() };
+  const name = repo.replace(/\.git$/, '');
+  if (!NAME.test(owner) || !REPO.test(name) || /^\.{1,2}$/.test(name) || !SHA.test(sha)) throw friendly(HOW);
+  return { owner, repo: name, sha: sha.toLowerCase() };
 }
 
 // Reads a body but stops at the cap, whatever the server claims about its size.
@@ -92,6 +93,14 @@ export async function readPublicCommit(url, options = {}) {
 function hasFiles(data) {
   if (!data.files.length) throw friendly('That commit has no code changes to pitch. Merge commits are often empty; try the one before it.');
   return data;
+}
+
+// Can a stranger open this repository? Asked without the connector. No clear answer is an error, so the push waits for the next look.
+export async function isPublic(repo, options = {}) {
+  const res = await get(`https://github.com/${checkRepo(repo, [repo])}`, { ...options, accept: 'text/html' });
+  await res.body?.cancel().catch(() => {});
+  if (res.status === 429 || res.status >= 500) throw friendly('GitHub could not say whether that repository is public.');
+  return res.status === 200;
 }
 
 // ---------- the owner's repositories, through the connector ----------

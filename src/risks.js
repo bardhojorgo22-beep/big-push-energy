@@ -242,18 +242,20 @@ const lasts = (l) => { const m = /\b(?:expires_?in|max_?age|setExpirationTime)\b
 function limitsLoosened(file, add, files) {
   if (file.status === 'removed') return;
   const added = files.flatMap((f) => f.hunks.flatMap((h) => h.lines.filter((l) => l.t === '+').map((l) => l.bare.toLowerCase()))).join('\n');
-  for (const h of file.hunks) h.lines.forEach((l, i) => {
+  for (const h of file.hunks) { let b = 0, j = 0, came = [], symbol = false, spans = []; h.lines.forEach((l, i) => {
     if (l.t !== '-') return;
-    let j = i; while (j < h.lines.length && h.lines[j].t === '-') j++;
-    let b = i; while (b > 0 && h.lines[b - 1].t === '-') b--;
-    const came = []; for (let k = j; k < h.lines.length && h.lines[k].t === '+'; k++) came.push(h.lines[k]);
+    if (i >= j) { // a new block of removed lines b..j: looked at once, not again for each of its lines
+      b = j = i; while (j < h.lines.length && h.lines[j].t === '-') j++;
+      came = []; for (let k = j; k < h.lines.length && h.lines[k].t === '+'; k++) came.push(h.lines[k]);
+      symbol = h.lines.slice(b, j).some((x) => symbolOf(x.code, file.lang)); spans = came.map((c) => ({ c, v: lasts(c) })).filter((x) => x.v);
+    }
     const m = LIMITER.exec(l.bare), rack = file.lang === 'ruby' && /^\s*throttle\s*\(?\s*["']/.test(l.code), name = rack ? 'throttle' : m?.[2];
     // A route or function that goes away takes its limit with it.
-    const gone = !rack && ((m?.[1] && !/^(use|all)$/i.test(m[1]) && !came.some((c) => routeOf(c.code, file.lang))) || h.lines.slice(b, j).some((x) => symbolOf(x.code, file.lang)));
+    const gone = !rack && ((m?.[1] && !/^(use|all)$/i.test(m[1]) && !came.some((c) => routeOf(c.code, file.lang))) || symbol);
     if (name && !gone && !added.includes(name.toLowerCase())) add({ id: 'limit-removed', level: 'medium', items: [show(name, 40)], title: (n) => `Takes off the rate limit ${list(n)}`, why: 'One visitor or bot can now send as many requests as they like, for example to guess passwords.', check: 'Confirm another limit covers this.', file, line: came[0]?.n ?? h.lines[j]?.n ?? l.o, raw: l.text });
-    const was = lasts(l), now = was && came.map((c) => ({ c, v: lasts(c) })).find((x) => x.v);
+    const was = lasts(l), now = was && spans[0];
     if (now && now.v.secs > was.secs && /token|jwt|session|cookie|auth|login|sign/i.test(`${file.path} ${h.lines.map((x) => x.code).join(' ')}`)) add({ id: 'login-limit', level: 'medium', items: [`${was.say} to ${now.v.say}`], title: (n) => `Logins or tokens now last longer: ${list(n)}`, why: 'A stolen or forgotten login stays useful for longer.', check: 'Confirm the new value fits your security rules.', file, line: now.c.n, raw: now.c.text });
-  });
+  }); }
 }
 
 function authRemoved(file, add, files) {
