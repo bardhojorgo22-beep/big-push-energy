@@ -27,7 +27,7 @@ export function order(ep) {
   box.replaceChildren(h("div", { class: "slip" },
     h("h2", { id: "receipt-h" }, "The Push Channel"), h("p", {}, "Thank you for not hanging up!"), h("p", {}, "Order ", h("bdi", {}, sha), ", served by BUCK"), h("p", {}, h("bdi", {}, clean(ep.commit?.repo, 100))),
     h("table", {}, h("tbody", {}, receiptRows(ep).map(([a, b, c]) => h("tr", { class: c }, h("th", { scope: "row", dir: "auto" }, a), h("td", {}, b))))),
-    ...(TERMS[ep.facts?.verdict] ?? TERMS.look).map((t) => h("p", {}, t)), h("p", {}, "This is a joke receipt. Nothing was sold."), h("div", { class: "bars", "aria-hidden": "true" }, bars)),
+    ...(TERMS[ep.facts?.verdict] ?? TERMS.look).map((t) => h("p", {}, t)), h("p", {}, "This is a joke receipt. Nothing was sold."), h("div", { class: "barcode", "aria-hidden": "true" }, bars)),
     h("form", { method: "dialog" }, h("button", { class: "key" }, "Hang up")));
   box.onclick = (e) => { if (e.target === box) box.close(); };
   box.showModal(); box.scrollTop = 0; // the button at the bottom gets the focus, the title should still show first
