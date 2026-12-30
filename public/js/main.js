@@ -62,12 +62,13 @@ function drawState() {
   $("#channels").replaceChildren(...(state.samples ?? []).slice(0, 5).map((x, i) => h("button", { type: "button", class: "key ch", "data-id": x.id, title: clean(x.blurb, 160), "aria-pressed": "false", onclick: () => pick(x.id) }, h("b", { "aria-hidden": "true" }, String(i + 2)), h("span", {}, clean(x.label, 40)))));
   const st = state.status ?? {}, on = (v) => v === true || v?.connected === true || /^(connected|ok|on)$/i.test(v ?? "");
   const watching = (st.watching ?? []).map((r) => clean(r, 60));
-  $("#status").replaceChildren(
+  if (state.backup) $("#status").replaceChildren(h("li", { class: "off" }, "Backup copy: only the sample channels. ", h("a", { href: state.backup }, "Try the live page")));
+  else $("#status").replaceChildren(
     h("li", { class: on(st.github) ? "on" : "off" }, on(st.github) ? "GitHub connected" : "GitHub not connected"),
     h("li", { class: on(st.slack) ? "on" : "off" }, on(st.slack) ? "Slack connected" : "Slack not connected"),
     h("li", { class: watching.length ? "on" : "off" }, watching.length ? ["Watching ", h("bdi", {}, watching[0]), watching.length > 1 ? ` and ${plural(watching.length - 1, "more repo", "more repos")}` : ""] : "Watching no repos yet"));
   const live = state.live ?? {}, left = Number(live.leftToday) || 0;
-  $("#left").textContent = !live.enabled ? "Live pitches are off right now. The sample channels and reruns still work." : left > 0 ? `${plural(left, "live pitch", "live pitches")} left today. The facts take seconds, Buck takes a minute or two.` : "Today's live pitches are used up. The sample channels and reruns still work.";
+  $("#left").textContent = state.backup ? "This is the backup copy, so new pitches are off here. The sample channels all work." : !live.enabled ? "Live pitches are off right now. The sample channels and reruns still work." : left > 0 ? `${plural(left, "live pitch", "live pitches")} left today. The facts take seconds, Buck takes a minute or two.` : "Today's live pitches are used up. The sample channels and reruns still work.";
   $("#sell").disabled = busy || !live.enabled || left < 1;
   const list = state.episodes ?? [];
   $("#reruns").replaceChildren(...(list.length ? list.slice(0, 12).map((e) => {

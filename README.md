@@ -17,6 +17,7 @@ Built for Fly.io [Hack-mas 2026](https://fly.io/hackmas). His sweater is knitted
 Open [the page](https://big-push-energy-casod.sprites.app), press **Turn on the TV**, change channels, throw things. Then paste a link to any public GitHub commit.
 He yells the author's name after about a second and the facts appear. His own pitch takes one to two minutes. No sign-up.
 The live demo runs on one dollar, so there are limits on new pitches: 2 an hour and 4 a day per visitor, 12 a day and 45 in all for everyone. The five sample channels don't count.
+If the live page is asleep for good, there is a [backup copy](https://bardhojorgo22-beep.github.io/big-push-energy/) with only the sample channels.
 
 ## How it works
 
