@@ -15,8 +15,9 @@ let child, ready, timer, busy = 0;
 async function start() {
   // the model gets a bare environment: nothing in it is worth stealing, and it stays that way
   child = spawn(BIN, ["-m", FILE, "--host", "127.0.0.1", "--port", String(PORT), "-c", "8192", "-t", process.env.BPE_THREADS || "8", "-tb", process.env.BPE_THREADS_BATCH || "8", "--parallel", "2",
-    // One copy of the weights, no spare caches: 3.1 GiB instead of 4.8 and just as fast. A Sprite has less free memory than it says.
-    "--no-repack", "--cache-ram", "0", "--ctx-checkpoints", "0"],
+    // A Sprite only hands out memory that programs hold themselves, not what the disk cache uses. So the weights are
+    // loaded, not mapped: mapped, they were thrown out and read again from disk all the time. No spare caches either.
+    "--load-mode", process.env.BPE_LOAD_MODE || "dio", "--cache-ram", "0", "--ctx-checkpoints", "0"],
     { env: { PATH: process.env.PATH, LD_LIBRARY_PATH: path.dirname(BIN) }, stdio: "ignore" });
   const mine = child; let dead = null;
   mine.on("error", (e) => { dead = e; }); mine.on("exit", (c) => { dead ??= new Error(`the model stopped (${c})`); if (child === mine) child = ready = undefined; });
