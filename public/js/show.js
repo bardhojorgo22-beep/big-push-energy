@@ -15,7 +15,8 @@ const BEATS = {
   calm: { yell: ["present", "shrug", "bored"], normal: ["bored", "present", "shrug"], whisper: ["secret"], legal: ["legal"] },
 };
 const BEGGING = ["Hello?", "Is this thing on?", "I can see you", "My mouth is moving", "I practised this", "Press M", "Please. Press M", "Read my lips", "I will wait"];
-const OUCH = ["OOF! That is foam. I can tell. I am a professional.", "HEY! This blazer is a rental!", "ACK! We have a store policy on spears!", "OW! Emotionally!", "HMPH! I sell those, you know."];
+const OUCH = ["OOF! That is foam. I can tell. I am a professional.", "HEY! This blazer is a rental!", "ACK! We have a store policy on spears!", "OW! Emotionally!", "HMPH! I sell those, you know.",
+  "YOWCH! Right in the enthusiasm!", "OUCH! Fine! I'll put you down as a MAYBE!", "YEP! I see we have a question from the audience!", "GAH! Right in the wallet! Luckily, it was EMPTY!", "EEK! Good arm! Have you considered television?"];
 const WIG = "NOT THE HAIR! It's real! Ignore the billboard!";
 const STAND = "HEY! You break it, you merge it!";
 
@@ -36,16 +37,33 @@ export function headPart(x, y, wigOn) {
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Small words that belong to what comes next. A caption doesn't end on one, and the ones in OPENS make a good start for the next.
+const OPENS = new Set("and or but nor so if when while because that which who where until than to of in on at by for from with without into onto over under after before about like as".split(" "));
+const LEANS = new Set([...OPENS, ..."a an the this these those my your his her its our their is are was were be been am do does did has have had can could will would should must may might not no every each any some very too more i we he she they what how why it's that's there's you're i'm we're they're he's she's don't doesn't didn't can't won't isn't".split(" ")]);
+/** How bad it is to cut between two words: nothing after a sentence, a lot after a small word. */
+function cutCost(a, b) {
+  if (/[.!?…]["'”’)]*$/.test(a)) return 0;
+  if (/[,;:–—]["'”’)]*$/.test(a)) return .08;
+  const bare = (w) => w.toLowerCase().replace(/’/g, "'").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+  if (LEANS.has(bare(a))) return 9;
+  return OPENS.has(bare(b)) ? .25 : /^\p{Lu}\p{Ll}/u.test(a) && /^\p{Lu}\p{Ll}/u.test(b) ? .9 : .5; // a name stays together
+}
+/** The cheapest way to cut a text into pieces of at most max letters: few, even, and ending at a pause. */
+function pieces(text, max) {
+  const w = text.split(" ").filter(Boolean), best = [{ cost: 0 }];
+  for (let i = 1; i <= w.length; i++) for (let j = i - 1, n = w[j].length; j >= 0 && (n <= max || j === i - 1); n += 1 + (w[--j]?.length ?? 0)) {
+    const lonely = i - j === 1 && n < 10 && w.length > 1 ? 3 : 0, cost = best[j].cost + .35 + (1 - Math.min(1, n / max)) ** 2 + lonely + (i < w.length ? cutCost(w[i - 1], w[i]) : 0);
+    if (!best[i] || cost < best[i].cost) best[i] = { cost, from: j };
+  }
+  const out = [];
+  for (let i = w.length; i; i = best[i].from) out.unshift(w.slice(best[i].from, i).join(" "));
+  return out;
+}
 /** Cuts a line into caption-sized pieces with times, weighted by length. */
 export function captionsFor(lines, max = 74) {
   const out = [];
   for (const l of lines ?? []) {
-    const text = clean(l.text, 400).replace(/\S{25,}/g, (w) => w.match(/.{1,24}/gu).join(" ")), parts = [], room = Math.min(max, (text.length / Math.ceil(text.length / max)) * 1.12 + 4); // even pieces, no lonely last word
-    let cur = "";
-    for (const w of text.split(" ")) {
-      if (cur && (cur + " " + w).length > room) { parts.push(cur); cur = w; } else cur = cur ? cur + " " + w : w;
-    }
-    if (cur) parts.push(cur);
+    const text = clean(l.text, 400).replace(/\S{25,}/g, (w) => w.match(/.{1,24}/gu).join(" ")), parts = pieces(text, max);
     const sum = parts.reduce((n, p) => n + p.length, 0) || 1;
     let t = l.start;
     for (const p of parts) { const d = ((l.end - l.start) * p.length) / sum; out.push({ text: p, start: t, end: t + d }); t += d; }
@@ -55,7 +73,7 @@ export function captionsFor(lines, max = 74) {
 
 export class Show {
   constructor({ onState, say }) {
-    Object.assign(this, { onState, say, state: "off", muted: false, t: 0, hits: 0, line: -1, beat: 0, keepUntil: 0, raf: 0, last: 0, sound: false });
+    Object.assign(this, { onState, say, state: "off", muted: false, t: 0, hits: 0, ouch: 0, line: -1, beat: 0, keepUntil: 0, raf: 0, last: 0, sound: false });
     this.bg = $("#bg"); this.actors = $("#actors"); this.gfx = $("#gfx"); this.cam = $("#cam"); this.cc = $("#cc"); this.cardEl = $("#card");
     this.buck = makeBuck();
     this.buckAt = s("g", { transform: `translate(${BUCK[0]} ${BUCK[1]}) scale(.92)` }, this.buck.root);
@@ -417,7 +435,7 @@ export class Show {
     if (part === "wig" || (part === "face" && this.hits > 1)) this.buck.wigOff(side);
     sfx("grunt");
     if (this.hits >= HITS_TO_QUIET) return this.goDown();
-    if (hadWig && !this.buck.wig.on) { sfx("ooh"); this.boing(this.buck.n.board); this.shot("wide"); this.complain(WIG, 2600, "wow"); } else this.complain(OUCH[(this.hits - 1) % OUCH.length], 1500);
+    if (hadWig && !this.buck.wig.on) { sfx("ooh"); this.boing(this.buck.n.board); this.shot("wide"); this.complain(WIG, 2600, "wow"); } else this.complain(OUCH[this.ouch++ % OUCH.length], 1500);
   }
   complain(text, ms, pose = "viewer") {
     this.caption(text); this.buck.pose(pose);
