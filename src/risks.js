@@ -225,6 +225,26 @@ const GUARD_ALL = new RegExp(GUARD.source, 'gi');
 // "if (!loggedIn) return": the plain version of a guard, with no well-known name to look for.
 const ASKS = [['being logged in', /(?:^|[^a-z])(?:is_?)?(?:logged_?in|signed_?in|authenticated)\b/i], ['a verified email', /email_?verified\b/i], ['two-step login', /\baal2\b|\b(?:has_?)?(?:totp|mfa|2fa|two_?factor)\w*/i]];
 const STOPS = /\b(?:return|redirect\w*|raise|throw|abort|exit|stop|sign_?out|deny)\b/i;
+// Whatever the condition looks at, an answer of 401 or 403 is somebody being refused.
+const REFUSES = /\b(?:401|403)\b|\bunauthori[sz]ed\b|\bforbidden\b/i;
+/** What follows the condition on the same line: "if (x) return y" gives " return y". */
+function afterIf(s) {
+  if (!/^\s*\(/.test(s)) { const m = /:(?!=)|\{|\bthen\b/.exec(s); return m ? s.slice(m.index + m[0].length) : ''; }
+  for (let i = 0, deep = 0; i < s.length; i++) if (s[i] === '(') deep++; else if (s[i] === ')' && !--deep) return s.slice(i + 1);
+  return '';
+}
+function refusal(gone, addedCode) {
+  const indent = (l) => /^\s*/.exec(l.code || '')[0].length;
+  for (let i = 0; i < gone.length; i++) {
+    const m = /\b(?:if|unless)\b(.*)/.exec(gone[i].code || ''); if (!m) continue;
+    const then = afterIf(m[1]), body = [then];
+    for (let k = i + 1; k < gone.length && k < i + 7 && (!gone[k].code?.trim() || indent(gone[k]) > indent(gone[i])); k++) body.push(gone[k].code || '');
+    const text = body.join('\n'), cond = then ? m[1].slice(0, m[1].length - then.length) : m[1];
+    // "if (reply.status === 401)" reads somebody else's refusal; that is not a guard.
+    if (REFUSES.test(text) && !REFUSES.test(cond) && !REFUSES.test(addedCode)) return { what: /403|forbidden/i.test(text) ? 'permission' : 'being logged in', line: gone[i] };
+  }
+  return null;
+}
 function plainStop(gone, came, added) {
   for (let i = 0; i < gone.length; i++) {
     const m = /\b(?:if|unless)\b(.*)/.exec(gone[i].code || ''); if (!m) continue;
@@ -262,6 +282,7 @@ function limitsLoosened(file, add, files) {
 function authRemoved(file, add, files) {
   if (file.status === 'removed') return;
   const added = file.hunks.flatMap((h) => h.lines.filter((l) => l.t === '+').map((l) => l.bare)).join('\n');
+  const addedCode = file.hunks.flatMap((h) => h.lines.filter((l) => l.t === '+').map((l) => l.code || '')).join('\n');
   const elsewhere = files.filter((f) => f !== file && f.kind === 'code').flatMap((f) => f.hunks.flatMap((h) => h.lines.filter((l) => l.t === '+').map((l) => l.bare.toLowerCase()))).join('\n');
   for (const h of file.hunks) {
     for (let i = 0; i < h.lines.length; i++) {
@@ -290,7 +311,7 @@ function authRemoved(file, add, files) {
         const moved = elsewhere.includes(what.toLowerCase());
         add({ id: 'auth-removed', level: moved ? 'medium' : 'high', items: [show(what, 40)], title: (n) => `Removes the ${list(n)} check${where}`, why: moved ? 'The same check was added in another file, so it may only have moved.' : 'People who used to be stopped here may now get through.', check: 'Confirm another check covers this, and test it while logged out.', file, line: came[0]?.n ?? h.lines[j]?.n ?? g.o, raw: g.text });
       } else {
-        const p = !holds && plainStop(gone, came, added);
+        const p = !holds && (plainStop(gone, came, added) || refusal(gone, addedCode));
         if (p) add({ id: 'auth-stop-removed', level: 'medium', items: [p.what], title: (n) => `Removes a check for ${list(n)}`, why: 'People who used to be stopped here may now get through.', check: 'Confirm another check covers this, and test it while logged out.', file, line: came[0]?.n ?? h.lines[j]?.n ?? p.line.o, raw: p.line.text });
       }
       i = j - 1;
